@@ -126,6 +126,10 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
             Debug.out.println("Timerman is null");
             timerManager = (TimerManager)InitialNaming.getInitialNaming().lookup("TimerManager");
         }
+	if (timerManager == null) {
+            Debug.out.println("Timerman still null; using fallback sequence number 0");
+            return 0;
+        }
 	return timerManager.getTimeInMillis();
     }
     
