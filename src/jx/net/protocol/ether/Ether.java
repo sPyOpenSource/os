@@ -209,6 +209,7 @@ public class Ether  implements PacketsProducer, EtherProducer {
 		for(;;) {
 		    cpuManager.recordEvent(event_rcv);
                     PacketContainer c = (PacketContainer) filledBufs.undockFirstElement();
+                    if (c == null) continue;  // spurious wakeup, no buffer available yet
                     Memory newMem = c.getMem();
 		    if (!avoidSplitting) {
 			if (debugPacketNotice) Debug.out.println("Ether.receive: " + newMem.size());
@@ -312,6 +313,7 @@ public class Ether  implements PacketsProducer, EtherProducer {
                 int event_rcv = cpuManager.createNewEvent("EtherRcv");
 		    cpuManager.recordEvent(event_rcv);
                     PacketContainer c = (PacketContainer) filledBufs.undockFirstElement();
+                    if (c == null) continue;  // spurious wakeup, no buffer available yet
                     Memory newMem = c.getMem();
 		    if (!avoidSplitting) {
 			if (debugPacketNotice) Debug.out.println("Ether.receive: " + newMem.size());
