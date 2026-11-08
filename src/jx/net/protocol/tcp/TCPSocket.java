@@ -243,8 +243,17 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
 	if (!packet.areFlagsSet(TCPFormat.ACK)) seq++;
 
 	if (lowerLayer == null) {
-	    Debug.out.println("TCPSocket: lowerLayer is null, cannot send header-only packet");
-	    return;
+	    Debug.out.println("TCPSocket: lowerLayer is null, retrying getIPSender(remoteIP)");
+	    try {
+		lowerLayer = tcp.getIPSender(remoteIP);
+	    } catch (UnknownAddressException e) {
+		Debug.out.println("TCPSocket: getIPSender failed: " + e.getMessage());
+		return;
+	    }
+	    if (lowerLayer == null) {
+		Debug.out.println("TCPSocket: lowerLayer still null after retry, cannot send");
+		return;
+	    }
 	}
 
 	Memory back = lowerLayer.send(data.getMemory(), /*data.offset*/0x22, data.Size());
