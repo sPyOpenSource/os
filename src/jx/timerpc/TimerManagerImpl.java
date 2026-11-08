@@ -136,7 +136,6 @@ public class TimerManagerImpl implements TimerManager, Service {
 	return timer;
     }
 
-    
     /** this method is for cases when we shut down a specific programm and want to delete all
      timers that may be registered but which aren't yet expired
      * @param which
