@@ -557,6 +557,14 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
     }
 
     private void checkRetransmit() {
+	if (timerManager == null) {
+            Debug.out.println("Timerman is null in checkRetransmit");
+            timerManager = (TimerManager)InitialNaming.getInitialNaming().lookup("TimerManager");
+        }
+	if (timerManager == null) {
+            Debug.out.println("Timerman still null in checkRetransmit; skipping");
+            return;
+        }
 	int currentTime = timerManager.getTimeInMillis();
 	if (retransmitQueue.isEmpty())
 	    return;
@@ -871,6 +879,14 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
      * else the timer is decreases (returns true if the timelimit is exceeded else false
      */
     private boolean timeout(int initvalue) {
+	if (timerManager == null) {
+            Debug.out.println("Timerman is null in timeout");
+            timerManager = (TimerManager)InitialNaming.getInitialNaming().lookup("TimerManager");
+        }
+	if (timerManager == null) {
+            Debug.out.println("Timerman still null in timeout; not timed out");
+            return false;
+        }
 	int currentTime = timerManager.getTimeInMillis();
 	if (debug) Debug.out.println("timeout: timer:"+timer+" curtime:"+currentTime+" diff:"+compareUnsigned(timer , currentTime));
 	if ( timer == 0) {
@@ -1052,7 +1068,12 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
 		    data.setMemory(d.getMemory());  // because offser/size info of d is not valid
 		    tcpData = new TCPData (data);
 		}
-		    tcpData.setRetransmitTimestamp(timerManager.getTimeInMillis() + RETRANSMIT_INTERVAL);
+		    if (timerManager == null) {
+		        Debug.out.println("Timerman is null; using 0 retransmit timestamp");
+		        tcpData.setRetransmitTimestamp(RETRANSMIT_INTERVAL);
+		    } else {
+		        tcpData.setRetransmitTimestamp(timerManager.getTimeInMillis() + RETRANSMIT_INTERVAL);
+		    }
 		    retransmitQueue.addElement (tcpData);
 	    }
 	}
