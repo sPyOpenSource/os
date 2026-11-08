@@ -208,6 +208,10 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
 	if (!packet.areFlagsSet(TCPFormat.ACK))  seq++;
 
 	// Paket versenden und von IP erhaltenes Paket dafuer wieder in Frei-Liste haengen
+	if (lowerLayer == null) {
+	    Debug.out.println("TCPSocket: lowerLayer is null, cannot send packet");
+	    return;
+	}
 	d.setMemory(lowerLayer.send(pack));
 	usableBufs.appendElement(d);
     }	
@@ -237,6 +241,11 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
 	packet.insertChecksum();
 
 	if (!packet.areFlagsSet(TCPFormat.ACK)) seq++;
+
+	if (lowerLayer == null) {
+	    Debug.out.println("TCPSocket: lowerLayer is null, cannot send header-only packet");
+	    return;
+	}
 
 	Memory back = lowerLayer.send(data.getMemory(), /*data.offset*/0x22, data.Size());
 	if (MEMORYCYCLE) {
@@ -601,6 +610,10 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
 	    d.mem.copyFromMemory(data.mem, 0, 0, data.mem.size());
 	}
 	
+	if (lowerLayer == null) {
+	    Debug.out.println("TCPSocket: lowerLayer is null, cannot send data");
+	    return;
+	}
 	Memory back = lowerLayer.send(data.mem,data.offset,data.size);
 	remoteWindowSize -= size;
 	if (MEMORYCYCLE) {
@@ -940,6 +953,10 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
 
 	//	sendPacket.dump();
 	
+	if (lowerLayer == null) {
+	    Debug.out.println("TCPSocket: lowerLayer is null, cannot send data");
+	    throw new IOException("lowerLayer is null");
+	}
 	d.setMemory(lowerLayer.send(mem));
 	usableBufs.appendElement(d);
 
@@ -1012,6 +1029,10 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
 	} 
 	
 	// und ab geht die Post
+	if (lowerLayer == null) {
+	    Debug.out.println("TCPSocket: lowerLayer is null, cannot send retransmit");
+	    return;
+	}
 	Memory back = lowerLayer.send(data.getMemory(), data.getOffset(), data.Size());
 	if (MEMORYCYCLE) {
 	    data.setMemory(back);
