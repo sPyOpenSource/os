@@ -50,7 +50,6 @@ final class SimpleMethodHandle extends BoundMethodHandle {
         return make(mt, lf);
     }
 
-    @Override
     String internalProperties() {
         return "\n& Class="+getClass().getSimpleName();
     }

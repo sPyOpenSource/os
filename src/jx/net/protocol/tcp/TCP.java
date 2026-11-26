@@ -15,8 +15,8 @@ import jx.timer.TimerManager;
 
 public class TCP implements IPConsumer, Runnable {
 
-    static final boolean debug = true;
-    static final boolean verbose = true;
+    static final boolean debug = false;
+    static final boolean verbose = false;
 
     // Liste aller bestehenden Verbindungen
     private Vector tcpSockets;

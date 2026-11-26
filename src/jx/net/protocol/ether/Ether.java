@@ -16,7 +16,7 @@ import jx.buffer.multithread.MultiThreadList;
 import jx.net.EtherDataImpl;
 
 public class Ether  implements PacketsProducer, EtherProducer {
-    static final boolean dumpAll = true; // switch on to see all ether frames
+    static final boolean dumpAll = false; // switch on to see all ether frames
     static final boolean dumpSend = false;
     static final boolean debug = false;
     private final static boolean debugPacketNotice = false;

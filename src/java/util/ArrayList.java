@@ -1221,7 +1221,7 @@ public class ArrayList<E> extends AbstractList<E>
 
         @Override
         public List<E> subList(int fromIndex, int toIndex) {
-            subListRangeCheck(fromIndex, toIndex, size);
+            ArrayList.subListRangeCheck(fromIndex, toIndex, size);
             return new SubList(this, offset, fromIndex, toIndex);
         }
 
