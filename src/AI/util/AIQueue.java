@@ -118,7 +118,9 @@ public class AIQueue<T> implements Queue<T>{
             throw new SecurityException("Cannot add to a closed queue.");
         } else {
             queue.add(object);
-            notifyAll();
+            // JCore does not implement Object.notifyAll().  Monitor waits are
+            // ignored by this runtime, so queue additions do not wake anyone.
+            //notifyAll();
         }
         return true;
     }
@@ -136,7 +138,8 @@ public class AIQueue<T> implements Queue<T>{
             throw new SecurityException("Cannot remove from a closed queue.");
         } else {
             queue.remove(object);
-            notifyAll();
+            // JCore does not implement Object.notifyAll(); see add() above.
+            //notifyAll();
         }
         return true;
     }
@@ -178,7 +181,8 @@ public class AIQueue<T> implements Queue<T>{
      */
     public synchronized void close() {
         this.closed = true;
-        notifyAll();
+        // JCore does not implement Object.notifyAll(); see add() above.
+        //notifyAll();
     }
     
     /**

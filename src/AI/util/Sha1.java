@@ -16,8 +16,6 @@
  */
 package AI.util;
 
-import java.nio.charset.StandardCharsets;
-
 /**
  *
  * @author xuyi

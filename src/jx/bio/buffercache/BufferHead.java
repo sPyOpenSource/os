@@ -85,9 +85,12 @@ public class BufferHead extends jx.fs.buffercache.BufferHead {
     final public void unlock() {
 	synchronized (waitLock) {
 	    locked = false;
-	    if (waitCount > 0) {
-		waitLock.notifyAll();
-	    }
+	    // JCore does not implement Object.notifyAll().  This runtime has no
+	    // blocking wait support, so unlock only releases the buffer, as
+	    // endIo() already does.
+	    //if (waitCount > 0) {
+	    //    waitLock.notifyAll();
+	    //}
 	}
     }
 
