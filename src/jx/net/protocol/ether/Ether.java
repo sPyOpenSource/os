@@ -15,7 +15,7 @@ import jx.net.EtherData;
 import jx.buffer.multithread.MultiThreadList;
 import jx.net.EtherDataImpl;
 
-public class Ether  implements PacketsProducer, EtherProducer {
+public class Ether implements PacketsProducer, EtherProducer {
     static final boolean dumpAll = false; // switch on to see all ether frames
     static final boolean dumpSend = false;
     static final boolean debug = false;
@@ -144,9 +144,9 @@ public class Ether  implements PacketsProducer, EtherProducer {
 	final int id = dispatch.findID(name);
 	return new PacketsConsumer() {
                 @Override
-		public Memory processMemory(Memory userbuf) {
-		    if (debugPacketNotice) Debug.out.println("Ether.transmit: " + userbuf.size());
-		    Memory buf = userbuf;//.joinPrevious(); // no joinAll() to preserve packet size 
+		public Memory processMemory(Memory buf) {
+		    if (debugPacketNotice) Debug.out.println("Ether.transmit: " + buf.size());
+		    //Memory buf = userbuf;//.joinPrevious(); // no joinAll() to preserve packet size 
 		    EtherFormat e = new EtherFormat(buf);
 		    e.insertDestAddress(dest);
 		    e.insertSourceAddress(ownHardwareAddress);

@@ -17,7 +17,6 @@ class ARPCache {
     final byte[] broadcastIP  = { (byte)255, (byte)255, (byte)255, (byte)255 };
     final byte[] broadcastETH = { (byte)0xff, (byte)0xff, (byte)0xff, (byte)0xff, (byte)0xff, (byte)0xff };
 
-
     /*
     final  byte[] faui48lIP = {(byte)131, (byte)188, 34, (byte)240 };
     final byte[] faui45IP = {(byte)131, (byte)188, 34, (byte)45 };
@@ -44,7 +43,6 @@ class ARPCache {
     final byte[] pc5IP = {(byte)192, (byte)168, 34, (byte)10 };
     final byte[] pc5ETH = {00, (byte)0x50, (byte) 0x04, (byte) 0xEC, (byte) 0xED, (byte) 0xE4 };
     */
-
 
     // set the maximum lookuptime to 10 seconds
     final int LOOKUPTIME = 10000;  // millis
@@ -136,9 +134,9 @@ class ARPCache {
     
     private void init() {
         add(broadcastETH, broadcastIP);
-        add(new byte[]{(byte)0x8e,(byte)0x21,(byte)0x41,(byte)0x1c,(byte)0x7f,(byte)0x4c}, 
+        /*add(new byte[]{(byte)0x8e,(byte)0x21,(byte)0x41,(byte)0x1c,(byte)0x7f,(byte)0x4c}, 
             new byte[]{(byte)192,(byte)168,(byte)1,(byte)192});
-        /*add(faui49aETH, faui49aIP);
+        add(faui49aETH, faui49aIP);
         add(ultra1ETH, ultra1IP);
         add(pc8ETH, pc8IP);
         add(pc10ETH, pc10IP);

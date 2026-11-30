@@ -5,7 +5,7 @@ import jx.zero.*;
 import jx.devices.pci.*;
 import jx.devices.*;
 import jx.timer.*;
-import jx.buffer.separator.*;
+import jx.fs.buffer.separator.*;
 import jx.zero.debug.DebugPrintStream;
 import jx.zero.timer.SleepManager;
 

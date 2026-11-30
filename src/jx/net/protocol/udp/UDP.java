@@ -2,7 +2,7 @@ package jx.net.protocol.udp;
 
 import jx.zero.*;
 import jx.zero.debug.Dump;
-import jx.buffer.separator.MemoryConsumer;
+import jx.fs.buffer.separator.MemoryConsumer;
 import jx.net.PacketsConsumer;
 import jx.net.PacketsConsumer1;
 import jx.net.IPProducer;
@@ -123,10 +123,14 @@ public class UDP implements IPConsumer {
 
     public boolean registerUDPConsumer(UDPConsumer consumer, int port) {
 	checkPort(port);
+	if (port < 0 || port > 65535) return false;
 	if (printRegistration) {
 	    Debug.out.println("Register (splitting) UDP receiver for port: " + port);
 	}
-	if (udpConsumerList[port] != null) throw new Error("port already used");
+	if (udpConsumerList[port] != null) {
+	    Debug.out.println("port " + port + " already used");
+	    return false;
+	}
         Debug.out.println("reg: " + port);
 	udpConsumerList[port] = consumer;
 	return true;
@@ -134,6 +138,7 @@ public class UDP implements IPConsumer {
 
     public boolean unregisterUDPConsumer(UDPConsumer consumer, int port) {
 	checkPort(port);
+	if (port < 0 || port > 65535) return false;
 	if (udpConsumerList[port] == null) throw new Error("no consumer registered");
 	if (udpConsumerList[port] != consumer) throw new Error("this consumer is not registered");
 	udpConsumerList[port] = null;
@@ -198,8 +203,7 @@ public class UDP implements IPConsumer {
 
     private void checkPort(int port) {
 	if (port < 0 || port > 65535) {
-	    Debug.out.println("PORT: " + port);
-	    throw new Error("Invalid port number.");
+	    Debug.out.println("PORT: " + port + " invalid");
 	}
     }
 }

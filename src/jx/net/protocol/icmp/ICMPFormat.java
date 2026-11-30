@@ -44,6 +44,10 @@ public class ICMPFormat extends Format {
         writeByte(0, type);
     }
 
+    public void insertCode(byte code) {
+        writeByte(1, code);
+    }
+
     public  int getType() {
         return readByte(0);
     }
@@ -73,8 +77,16 @@ public class ICMPFormat extends Format {
     }
     
     public void CalculateChecksum(){
+        CalculateChecksum(length());
+    }
+
+    /**
+     * Compute the ICMP checksum over the header and data payload.
+     * @param totalLength total length of the ICMP message (header + data)
+     */
+    public void CalculateChecksum(int totalLength){
         writeShort(2, (short)0);
-        final short ccs = IPv4Utils.calcChecksum(buf, offset, length());
+        final short ccs = IPv4Utils.calcChecksum(buf, offset, totalLength);
         writeShort(2, (short)(((ccs >> 8) & 0xff) | ((ccs << 8) & 0xff00)));
     }
 

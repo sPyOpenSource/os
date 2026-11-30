@@ -309,6 +309,7 @@ public class IP implements MemoryConsumer, IPProducer, EtherConsumer {
 	}
 
 	int id = ip.getProtocol();
+	Debug.out.println("IP RX: proto=" + id + " src=" + ip.getSourceIPAddress() + " dst=" + ip.getDestIPAddress());
 	int flags = ip.getFlags();
 	int foffs = ip.getFragmentOffset() * 8;
 	int fid = ip.getIdentification();

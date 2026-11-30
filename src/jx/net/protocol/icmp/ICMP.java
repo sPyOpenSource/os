@@ -23,12 +23,17 @@ public class ICMP implements MemoryConsumer, IPConsumer {
     static final boolean dumpAll = true; // switch on to see all icmp frames
 
     private static final int TYPE_ECHO = 8;
+    private static final int TYPE_ECHO_REPLY = 0;
+    private static final int TYPE_DEST_UNREACHABLE = 3;
+    private static final int TYPE_TIME_EXCEEDED = 11;
 
     public ICMP(PacketsConsumer lowerConsumer, PacketsProducer lowerProducer, NetInit net) {
         this.net = net;
-	this.lowerProducer = lowerProducer;
+   	this.lowerProducer = lowerProducer;
 	this.lowerConsumer = lowerConsumer; 
-	lowerProducer.registerConsumer(this, "ICMP");
+	// NOTE: Do NOT register with lowerProducer here unless it is the IP layer.
+	// ICMP runs on top of IP (protocol 1), not directly on Ethernet.
+	// Registration with IP happens via ip.registerConsumer(icmp, "ICMP") in NetInit.
     }
 
     public boolean register(Object ip) {
@@ -41,31 +46,57 @@ public class ICMP implements MemoryConsumer, IPConsumer {
     
     @Override
     public Memory processMemory(Memory buf) {
+	// data may be null if processMemory is called directly without processIP() first.
+	// In normal operation, IP.dispatch calls processIP() which sets this.data first.
+	if (data == null) {
+	    Debug.out.println("ICMP.processMemory called without data (not via IP layer)");
+	    return buf;
+	}
 	Debug.out.println("ICMP packet received: offset=");
         ICMPFormat icmp = new ICMPFormat(buf, data.getOffset());
 	int type = icmp.getType();
 	int code = icmp.getCode();
 	int checksum = icmp.getChecksum();
 	Debug.out.println("ICMP type: " + type + ", code=" + code + ", checksum=" + checksum);
-	if (type == TYPE_ECHO) {
-	    Debug.out.println("  ICMP ECHO RECEIVED. (ping)");
-            int id = icmp.getIdentifier();
-            int seq = icmp.getSequenceNumber();
-            icmp.insertType((byte)0);
-            icmp.setIdentifier(id);
-            icmp.setSequenceNumber(seq);
-            icmp.CalculateChecksum();
-            // Use original buffer which has 34 bytes leading space (14 Ether + 20 IP)
-            try {
-                sender = net.getIPSender(data.getSourceAddress(), 1);
-                sender.send(buf);
-            } catch (Exception ex) {
-                //Debug.out.println("  ARP: queuing ICMP reply for later delivery: " + ex);
-                ARP arp = (ARP)ipLayer.getAddressResolution();
-                if (arp != null) {
-                    arp.queuePacket(data.getSourceAddress().getBytes(), buf);
+	switch (type) {
+	    case TYPE_ECHO:
+		Debug.out.println("  ICMP ECHO REQUEST received. (ping)");
+                int id = icmp.getIdentifier();
+                int seq = icmp.getSequenceNumber();
+                icmp.insertType((byte) TYPE_ECHO_REPLY);
+                icmp.setIdentifier(id);
+                icmp.setSequenceNumber(seq);
+                // ICMP checksum must cover header + data payload.
+                // Compute ICMP message length from IP total length field:
+                // IP header starts 20 bytes before ICMP header; total length
+                // is at offset 2 within IP header => position data.getOffset()-18.
+                int ipTotalLen = ((buf.get8(data.getOffset() - 18) & 0xFF) << 8)
+                               |  (buf.get8(data.getOffset() - 17) & 0xFF);
+                int icmpMsgLen = ipTotalLen - 20; // subtract IP header (20 bytes)
+                icmp.CalculateChecksum(icmpMsgLen);
+                // Use original buffer which has 34 bytes leading space (14 Ether + 20 IP)
+                try {
+                    sender = net.getIPSender(data.getSourceAddress(), IP.PROTO_ICMP);
+                    sender.send(buf);
+                } catch (Exception ex) {
+                    ARP arp = (ARP)ipLayer.getAddressResolution();
+                    if (arp != null) {
+                        arp.queuePacket(data.getSourceAddress().getBytes(), buf);
+                    }
                 }
-            }
+		break;
+	    case TYPE_ECHO_REPLY:
+		Debug.out.println("  ICMP ECHO REPLY received.");
+		break;
+	    case TYPE_DEST_UNREACHABLE:
+		Debug.out.println("  ICMP DESTINATION UNREACHABLE received.");
+		break;
+	    case TYPE_TIME_EXCEEDED:
+		Debug.out.println("  ICMP TIME EXCEEDED received.");
+		break;
+	    default:
+		Debug.out.println("  ICMP type " + type + " not handled.");
+		break;
 	}
 	return buf;
     }
@@ -75,4 +106,5 @@ public class ICMP implements MemoryConsumer, IPConsumer {
         this.data = data;
         return processMemory(data.getMemory());
     }
+    
 }

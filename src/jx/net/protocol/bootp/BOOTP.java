@@ -33,75 +33,141 @@ public class BOOTP  {
     }      
   
     public IPAddress sendRequest() {
-      Memory rbuf2 = null;
-      UDPData udp = null;
-      //Memory arr[] = new Memory[2];
-	//try { 
-	    sender = net.getUDPSender(CLIENT_PORT, new IPv4Address(255,255,255,255), SERVER_PORT);
-	    receiver = net.getUDPReceiver(CLIENT_PORT, new Memory[] { 
-			    net.getUDPBuffer(0), net.getUDPBuffer(0), net.getUDPBuffer(0), net.getUDPBuffer(0)});
-	    buf = net.getUDPBuffer(300);
-	//} catch(jx.net.UnknownAddressException ex) { throw new Error("broadcast ip address unknown"); }
-      //do {
-	  //buf.split2(BOOTPFormat.requiresSpace(), arr);
-	  //buf = arr[0];
-	  BOOTPFormat bootp = new BOOTPFormat(buf);
+        UDPData udp = null;
+        sender = net.getUDPSender(CLIENT_PORT, new IPv4Address(255,255,255,255), SERVER_PORT);
+        receiver = net.getUDPReceiver(CLIENT_PORT, new Memory[] { 
+                        net.getUDPBuffer(BOOTPFormat.requiresSpace()), net.getUDPBuffer(BOOTPFormat.requiresSpace()), net.getUDPBuffer(BOOTPFormat.requiresSpace()), net.getUDPBuffer(BOOTPFormat.requiresSpace())});
+        buf = net.getUDPBuffer(BOOTPFormat.requiresSpace());
+        if (sender == null) {
+          Debug.out.println("DHCP: no UDP sender (ARP lookup failed for broadcast)");
+          return null;
+        }
+        if (receiver == null) {
+          Debug.out.println("DHCP: no UDP receiver");
+          return null;
+        }
+        BOOTPFormat bootp = new BOOTPFormat(buf);
+        try {
 	  bootp.insertOp(BOOTPFormat.REQUEST);
 	  bootp.insertHtype((byte)1);
 	  bootp.insertHlen((byte)6); // ether address size
 	  bootp.insertXid(xid++);
-	  bootp.insertHwaddr(myHWaddr);	
-	  Debug.out.println("SENDING BOOTP REQUEST...");
+	  bootp.insertHwaddr(myHWaddr);
+	  // DHCP extensions: magic cookie + DHCPDISCOVER message type
+	  bootp.insertMagicCookie();
+	  bootp.insertMessageType(BOOTPFormat.DHCP_DISCOVER);
+	  } catch (Exception e) {
+	      Debug.out.println("DHCP: error building request: " + e);
+	      return null;
+	  }
+	  Debug.out.println("SENDING DHCP DISCOVER...");
 	  cpuManager.recordEvent(event_snd);
 	  
-	  buf = sender.send(buf);
+	  try {
+	      buf = sender.send(buf);
+	  } catch (Exception e) {
+	      Debug.out.println("DHCP: error sending request: " + e);
+	      return null;
+	  }
 	  Memory bufx = buf;//.revoke();
 	  //cpuManager.dump("UDP.send returned:", buf);
-	  if (! bufx.isValid()) throw new Error("not valid?");
-	  udp = receiver.receive(bufx, 200);
-	  //udp = receiver.receive(bufx);
+	  if (bufx == null) {
+	      Debug.out.println("DHCP: sender returned null buffer");
+	      return null;
+	  }
+	  try {
+	      udp = receiver.receive(bufx, 200);
+	  } catch (Exception e) {
+	      Debug.out.println("DHCP: error receiving reply: " + e);
+	      return null;
+	  }
 	  if (udp == null) {
-	      if (! bufx.isValid()) throw new Error("not valid?");
-	      bufx = bufx.revoke();
-	      buf = bufx;
-	      if (! bufx.isValid()) throw new Error("not valid?");
+	      Debug.out.println("DHCP: timeout waiting for reply");
+	      return null;
 	  }
 	  cpuManager.recordEvent(event_rec);
-	  if (udp == null) { Debug.out.println("Timout waiting for bootp reply"); }
-      //} while (udp == null);
-      BOOTPFormat b = new BOOTPFormat(udp.getMemory());
-      return null;//b.getYiaddr();
+	  if (udp == null) { Debug.out.println("Timeout waiting for DHCP reply"); return null; }
+        // UDPReceiver.receive() copies data into bufx but returns an empty UDPDataImpl.
+        // Use bufx directly which contains the received packet data.
+        BOOTPFormat b;
+        try {
+	  b = new BOOTPFormat(bufx);
+        } catch (Exception e) {
+	  Debug.out.println("DHCP: error parsing reply: " + e);
+	  return null;
+        }
+        // Verify this is a DHCP OFFER for our transaction
+        if (b.getOpcode() != BOOTPFormat.REPLY) {
+          Debug.out.println("DHCP: not a reply (op=" + b.getOpcode() + ")");
+          return null;
+        }
+        if (b.getTransactionID() != xid - 1) {
+          Debug.out.println("DHCP: xid mismatch (got " + b.getTransactionID() + ", expected " + (xid - 1) + ")");
+          return null;
+        }
+        byte msgType = b.getMessageType();
+        if (msgType != BOOTPFormat.DHCP_OFFER) {
+          Debug.out.println("DHCP: not an offer (type=" + msgType + ")");
+          return null;
+        }
+        Debug.out.println("DHCP: got offer, yiaddr=" + b.getYiaddr());
+        return b.getYiaddr();
     }
 
     public IPAddress sendRequest1() {
       Memory rbuf2 = null;
       UDPData udp = null;
-	//try { 
-	    sender = net.getUDPSender(CLIENT_PORT, new IPv4Address(255, 255, 255, 255), SERVER_PORT);
-	    receiver = net.getUDPReceiver(CLIENT_PORT, new Memory[] { 
-			    net.getUDPBuffer(), net.getUDPBuffer(), net.getUDPBuffer(), net.getUDPBuffer()});
-	    buf = net.getUDPBuffer();
-	//} catch(jx.net.UnknownAddressException ex) { throw new Error("broadcast ip address unknown"); }
-      //do {
-	  BOOTPFormat bootp = new BOOTPFormat(buf, 14 + 20 + 8);
-	  bootp.insertOp(BOOTPFormat.REQUEST);
-	  bootp.insertHtype((byte)1);
-	  bootp.insertHlen((byte)6); // ether address size
-	  bootp.insertXid(xid++);
-	  bootp.insertHwaddr(myHWaddr);	
-	  Debug.out.println("SENDING1 BOOTP REQUEST...");
-	  cpuManager.recordEvent(event_snd);
-	  
-	  buf = sender.send1(buf, 14 + 20 + 8, BOOTPFormat.requiresSpace());	
+      sender = net.getUDPSender(CLIENT_PORT, new IPv4Address(255, 255, 255, 255), SERVER_PORT);
+      receiver = net.getUDPReceiver(CLIENT_PORT, new Memory[] { 
+              net.getUDPBuffer(), net.getUDPBuffer(), net.getUDPBuffer(), net.getUDPBuffer()});
+      buf = net.getUDPBuffer();
+      if (sender == null) {
+          Debug.out.println("DHCP: no UDP sender (ARP lookup failed for broadcast)");
+          return null;
+      }
+      if (receiver == null) {
+          Debug.out.println("DHCP: no UDP receiver");
+          return null;
+      }
+      BOOTPFormat bootp = new BOOTPFormat(buf, 14 + 20 + 8);
+      bootp.insertOp(BOOTPFormat.REQUEST);
+      bootp.insertHtype((byte)1);
+      bootp.insertHlen((byte)6);
+      bootp.insertXid(xid++);
+      bootp.insertHwaddr(myHWaddr);
+      bootp.insertMagicCookie();
+      bootp.insertMessageType(BOOTPFormat.DHCP_DISCOVER);
+      Debug.out.println("SENDING1 BOOTP REQUEST...");
+      cpuManager.recordEvent(event_snd);
+      
+      buf = sender.send1(buf, 14 + 20 + 8, BOOTPFormat.requiresSpace());
+      if (buf == null) {
+          Debug.out.println("DHCP: sender returned null buffer");
+          return null;
+      }
+      Memory bufx = buf;
+      udp = receiver.receive(bufx, 200);
+      cpuManager.recordEvent(event_rec);
 
-	  udp = receiver.receive(buf, 200);
-	  cpuManager.recordEvent(event_rec);
-
-	  if (udp == null) {
-	      Debug.out.println("Timout waiting for bootp reply"); 
-	  }
-      //} while (udp == null);
-      //BOOTPFormat b = new BOOTPFormat(udp.mem, udp.offset);
-      return null;//b.getYiaddr();
+      if (udp == null) {
+          Debug.out.println("Timout waiting for bootp reply");
+          return null;
+      }
+      BOOTPFormat b = new BOOTPFormat(bufx);
+      if (b.getOpcode() != BOOTPFormat.REPLY) {
+          Debug.out.println("DHCP: not a reply (op=" + b.getOpcode() + ")");
+          return null;
+      }
+      if (b.getTransactionID() != xid - 1) {
+          Debug.out.println("DHCP: xid mismatch (got " + b.getTransactionID() + ", expected " + (xid - 1) + ")");
+          return null;
+      }
+      byte msgType = b.getMessageType();
+      if (msgType != BOOTPFormat.DHCP_OFFER) {
+          Debug.out.println("DHCP: not an offer (type=" + msgType + ")");
+          return null;
+      }
+      Debug.out.println("DHCP: got offer, yiaddr=" + b.getYiaddr());
+      return b.getYiaddr();
     }
 }
