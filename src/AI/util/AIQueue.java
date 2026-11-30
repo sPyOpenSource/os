@@ -27,6 +27,7 @@ import java.util.Queue;
 
 /**
  * @author epr
+ * @param <T>
  */
 public class AIQueue<T> implements Queue<T>{
     

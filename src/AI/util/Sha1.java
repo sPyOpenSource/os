@@ -26,7 +26,7 @@ public class Sha1 {
         return (value << bits) | (value >>> (32 - bits));
     }
 
-    public static String hash(String message) {
+    public static byte[] hash(String message) {
         // Convert string input into binary bytes
         byte[] msgBytes = message.getBytes();//StandardCharsets.UTF_8);
         long originalLengthBits = (long) msgBytes.length * 8;
@@ -121,7 +121,29 @@ public class Sha1 {
 
         // --- STEP 5: FORMAT OUTPUT ---
         // Format each integer into an 8-character hex string padded with zeros
-        return String.format("%08x%08x%08x%08x%08x", h0, h1, h2, h3, h4);
+        byte[] result = {
+            (byte)(h0 >> 24), 
+            (byte)(h0 >> 16), 
+            (byte)(h0 >> 8 ), 
+            (byte) h0,
+            (byte)(h1 >> 24), 
+            (byte)(h1 >> 16), 
+            (byte)(h1 >> 8 ), 
+            (byte) h1,
+            (byte)(h2 >> 24), 
+            (byte)(h2 >> 16), 
+            (byte)(h2 >> 8 ), 
+            (byte) h2,
+            (byte)(h3 >> 24), 
+            (byte)(h3 >> 16), 
+            (byte)(h3 >> 8 ), 
+            (byte) h3,
+            (byte)(h4 >> 24), 
+            (byte)(h4 >> 16), 
+            (byte)(h4 >> 8 ), 
+            (byte) h4
+        }; 
+        return result;
     }
     
     public static byte[] hexToBytes(String hex) {

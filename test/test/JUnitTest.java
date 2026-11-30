@@ -103,7 +103,7 @@ public class JUnitTest {
             )
         );
         String accept2 = AI.util.Base64.encode(
-            Sha1.hexToBytes(Sha1.hash(match.group(1) + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"))
+            Sha1.hash(match.group(1) + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")
         );
         assertEquals(accept,accept2);
     }
