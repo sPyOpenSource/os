@@ -16,7 +16,7 @@ import java.util.*;
 
 
 public class TCPSocket implements jx.net.TCPSocket, Service {
-    private static final boolean debug = true;
+    private static final boolean debug = false;
     private static final boolean NOSPLITTING = true;
     private static final boolean MEMORYCYCLE = false;
     private static final boolean COPY_AND_RETRANSMIT = true;

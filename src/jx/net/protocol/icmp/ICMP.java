@@ -20,7 +20,7 @@ public class ICMP implements MemoryConsumer, IPConsumer {
     NetInit net;
     IPSender sender;
     IPData data;
-    static final boolean dumpAll = true; // switch on to see all icmp frames
+    static final boolean dumpAll = false; // switch on to see all icmp frames
 
     private static final int TYPE_ECHO = 8;
     private static final int TYPE_ECHO_REPLY = 0;
