@@ -4,6 +4,7 @@ import jx.zero.*;
 
 import jx.fs.buffer.separator.MemoryConsumer;
 import jx.net.IPConsumer;
+import jx.net.IPAddress;
 import jx.net.IPData;
 import jx.net.IPSender;
 import jx.net.NetInit;
@@ -19,6 +20,7 @@ public class ICMP implements MemoryConsumer, IPConsumer {
     private IP ipLayer;
     NetInit net;
     IPSender sender;
+    IPAddress senderDst;
     IPData data;
     static final boolean dumpAll = false; // switch on to see all icmp frames
 
@@ -76,7 +78,14 @@ public class ICMP implements MemoryConsumer, IPConsumer {
                 icmp.CalculateChecksum(icmpMsgLen);
                 // Use original buffer which has 34 bytes leading space (14 Ether + 20 IP)
                 try {
-                    sender = net.getIPSender(data.getSourceAddress(), IP.PROTO_ICMP);
+                    IPAddress dst = data.getSourceAddress();
+                    // Reuse the sender: getIPSender() triggers an ARP lookup
+                    // and allocates transmitter objects on every call.
+                    if (sender == null || senderDst == null ||
+                        !java.util.Arrays.equals(senderDst.getBytes(), dst.getBytes())) {
+                        sender = net.getIPSender(dst, IP.PROTO_ICMP);
+                        senderDst = dst;
+                    }
                     sender.send(buf, data.getOffset(), icmpMsgLen);
                 } catch (Exception ex) {
                     ARP arp = (ARP)ipLayer.getAddressResolution();

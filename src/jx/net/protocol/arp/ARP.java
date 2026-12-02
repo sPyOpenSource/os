@@ -106,6 +106,29 @@ public void clearCache() {
 	return true;
     }
 
+    /**
+     * RFC 826: update the cache from the sender fields of every valid ARP
+     * packet, including requests. Learning from requests avoids an extra ARP
+     * round trip before the first reply to a newly seen host.
+     */
+    private void learnSender(ARPFormat a) {
+        if (a.getHardwareAddressSpace() != 1 || a.getProtocolAddressSpace() != 0x800) return;
+        short command = a.getCommand();
+        if (command != 1 && command != 2) return;
+
+        byte[] ip = a.getSenderProtocolAddress();
+        boolean allZero = true;
+        boolean allOnes = true;
+        for (int i = 0; i < ip.length; i++) {
+            if (ip[i] != 0) allZero = false;
+            if ((ip[i] & 0xFF) != 0xFF) allOnes = false;
+        }
+        if (allZero || allOnes) return;
+        if (ownProtocolAddress != null && byteCompare(ip, ownProtocolAddress.getBytes())) return;
+
+        arpCache.add(a.getSenderHardwareAddress(), ip);
+    }
+
     public void sendQuery(byte[] ipAddress) {
 	/*if (verbose)*/ Debug.out.println("   send arp query...");
 	
@@ -144,6 +167,7 @@ public void clearCache() {
 	    //cpuManager.dump("ARPRET", buf);
 	    return buf.getMemory(); // can not respond to ARP because I don't know who I am
 	}
+	learnSender(a);
 	if (a.getCommand() == 1 && a.getHardwareAddressSpace() == 1 && a.getProtocolAddressSpace() == 0x800) {
 	    if (dumpAll) Debug.out.println("ARP: request received!");
 	    IPAddress target = a.getTargetProtocolAddress();
@@ -178,7 +202,7 @@ public void clearCache() {
 	    }
 	}
 	else if (a.getCommand() == 2 && a.getHardwareAddressSpace() == 1 && a.getProtocolAddressSpace() == 0x800) {
-	    arpCache.add(a.getSenderHardwareAddress(), a.getSenderProtocolAddress());
+	    // sender was already learned by learnSender()
 	}
 	else {
 	    Debug.out.println("Unknown ARP command:" + a.getCommand());
@@ -198,6 +222,7 @@ public void clearCache() {
 	    //cpuManager.dump("ARPRET", buf);
 	    return buf; // can not respond to ARP because I don't know who I am
 	}
+	learnSender(a);
 	if (a.getCommand() == 1 && a.getHardwareAddressSpace() == 1 && a.getProtocolAddressSpace() == 0x800) {
 	    if (dumpAll) Debug.out.println("ARP: request received!");
 	    IPAddress target = a.getTargetProtocolAddress();
@@ -232,7 +257,7 @@ public void clearCache() {
 	    }
 	}
 	else if (a.getCommand() == 2 && a.getHardwareAddressSpace() == 1 && a.getProtocolAddressSpace() == 0x800) {
-	    arpCache.add(a.getSenderHardwareAddress(), a.getSenderProtocolAddress());
+	    // sender was already learned by learnSender()
 	}
 	else {
 	    Debug.out.println("Unknown ARP command!");

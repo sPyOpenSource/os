@@ -63,7 +63,18 @@ class ARPCache {
     }
     
     void add(byte[] etherAddress, byte[] ipAddress) {
-        if (!ethers.contains(etherAddress) && !ips.contains(ipAddress)) {
+        // byte[] equals() is reference-based, so contains() never matched.
+        // Compare by value and refresh an existing mapping (MAC may change).
+        int index = -1;
+        for (int i = 0; i < ips.size(); i++) {
+            if (equalIP((byte[])ips.elementAt(i), ipAddress)) {
+                index = i;
+                break;
+            }
+        }
+        if (index >= 0) {
+            ethers.setElementAt(etherAddress, index);
+        } else {
             ethers.addElement(etherAddress);
             ips.addElement(ipAddress);
         }
