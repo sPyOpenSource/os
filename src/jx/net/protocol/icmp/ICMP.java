@@ -77,7 +77,7 @@ public class ICMP implements MemoryConsumer, IPConsumer {
                 // Use original buffer which has 34 bytes leading space (14 Ether + 20 IP)
                 try {
                     sender = net.getIPSender(data.getSourceAddress(), IP.PROTO_ICMP);
-                    sender.send(buf);
+                    sender.send(buf, data.getOffset(), icmpMsgLen);
                 } catch (Exception ex) {
                     ARP arp = (ARP)ipLayer.getAddressResolution();
                     if (arp != null) {

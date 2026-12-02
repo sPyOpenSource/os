@@ -3829,9 +3829,12 @@ public class D3C905 implements FirstLevelIrqHandler, NetworkDevice, MemoryProduc
 
 	    //
 	    // Get the frame length from the UPD.
+	    // The 3C905 reports length including the 4-byte Ethernet FCS;
+	    // strip it so upper layers see only the actual frame.
 	    //
 
-	    frameLength = currentUPD.UpPacketStatus() & 0x1FFF; 
+	    frameLength = currentUPD.UpPacketStatus() & 0x1FFF;
+	    if (frameLength >= 4) frameLength -= 4;
 	    if (debugPacketNotice) Debug.out.println("D3C905 Upload: framelength: "+frameLength);
 
 	    //

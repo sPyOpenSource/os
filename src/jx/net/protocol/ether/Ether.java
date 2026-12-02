@@ -48,9 +48,9 @@ public class Ether implements PacketsProducer, EtherProducer {
 
     {
 	dispatch = new Dispatch(3);
-	dispatch.add(0x0800, "IP");
-	dispatch.add(0x0806, "ARP");
-	dispatch.add(0x8035, "RARP");
+	dispatch.add(PROTO_IP, "IP");
+	dispatch.add(PROTO_ARP, "ARP");
+	dispatch.add(PROTO_RARP, "RARP");
     }
 
     private static final boolean discardOld = true;
