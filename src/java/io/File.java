@@ -42,11 +42,11 @@ public final class File implements Comparable {
 	}
 	name = path;
 
-	fs = (FS)InitialNaming.getInitialNaming().lookup("FS");
+	fs = (FS)InitialNaming.getInitialNaming().lookup("USBFS");
 
 	
 	try {
-	    fsobj = fs.lookup("/index.html");
+	    fsobj = fs.lookup(path);
 	} catch (
                 //InodeIOException | InodeNotFoundException | NoDirectoryInodeException | NotExistException | PermissionException ex
                 Exception ex
