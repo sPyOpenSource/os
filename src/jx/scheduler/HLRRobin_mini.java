@@ -22,7 +22,7 @@ public class HLRRobin_mini implements HLScheduler_runnables, HLS_GCThread {
     private CPUState unINTthread = null;
 
     public String DomainName = "";   //test
-    private boolean debug = false;   //test
+    private final boolean debug = true;   //test
 
     public HLRRobin_mini() {
 	domainZero = InitialNaming.getInitialNaming();

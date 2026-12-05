@@ -17,15 +17,15 @@ public class HLRRobin implements HLScheduler_runnables, HLS_switchTo, HLS_portal
     protected ThreadListCAS runnables=null;
     private CPU MyCPU = null;
 
-    private int anzSchedInterrupted = 0;
-    private int anzSchedPreempted = 0;
+    private final int anzSchedInterrupted = 0;
+    private final int anzSchedPreempted = 0;
     private boolean yielded=false;
     private boolean uninterruptable = false;
     private CPUState unINTthread=null;
 
-  public String DomainName="";   //test
+  public String DomainName = "";   //test
   private static int instNr = 0; //test
-  private boolean debug=false;   //test
+  private final boolean debug = true;   //test
 
     public HLRRobin() {
     Naming naming= (Naming) InitialNaming.getInitialNaming();
@@ -35,37 +35,42 @@ public class HLRRobin implements HLScheduler_runnables, HLS_switchTo, HLS_portal
     out = new DebugPrintStream(new DebugOutputStream(d));
     Debug.out = out;
 
-    cpuManager = (CPUManager) LookupHelper.waitUntilPortalAvailable(naming,"CPUManager");
-    SMPcpuManager = (SMPCPUManager) LookupHelper.waitUntilPortalAvailable(naming,"SMPCPUManager");
-    HLschedulerSupport = (HLSchedulerSupport) LookupHelper.waitUntilPortalAvailable(naming,"HLSchedulerSupport");
+    cpuManager = (CPUManager) naming.lookup("CPUManager");
+    SMPcpuManager = (SMPCPUManager) naming.lookup("SMPCPUManager");
+    HLschedulerSupport = (HLSchedulerSupport) naming.lookup("HLSchedulerSupport");
     
-    DomainName="Inst:"+(instNr++);
+    DomainName = "Inst:"+(instNr++);
     runnables = new ThreadListCAS();
 
    }
 
+    @Override
     public void registered(){
-	Debug.out.println("HLRRobin registered called on CPU"+SMPcpuManager.getMyCPU());
+	Debug.out.println("HLRRobin registered called on CPU" + SMPcpuManager.getMyCPU());
 	MyCPU = SMPcpuManager.getMyCPU();
 
 	int timebase = HLschedulerSupport.getTimeBaseInMicros();
 	int slice = HLschedulerSupport.getDomainTimeslice ();
     }
 
+    @Override
     public boolean Scheduler_interrupted(){
 	return false;
     }
 
+    @Override
     public boolean Scheduler_preempted(){
 	return false;
     }
 
+    @Override
     public void interrupted(CPUState newThread)  {
 	if (debug)
 	    Debug.out.println("HLRRobin::interrupted called");
 	preempted(newThread);
     }
 
+    @Override
     public void preempted(CPUState newThread)  {
 	if (debug)
 	    Debug.out.println("HLRRobin::preempted called (uninterruptable:"+uninterruptable+")");
@@ -75,17 +80,21 @@ public class HLRRobin implements HLScheduler_runnables, HLS_switchTo, HLS_portal
 	    runnables.add(newThread);
     }
  
+    @Override
     public void yielded(CPUState newThread)  {
 	if (debug)
 	    Debug.out.println(DomainName+" "+MyCPU.getID()+":HLRRobin::yielded called");
         yielded = true;
 	runnables.add(newThread);
     }
+    
+    @Override
     public void unblocked(CPUState newThread)  {
 	//Debug.out.println(DomainName+": HLRRobin::unblocked called");
 	runnables.add(newThread);
     }
     
+    @Override
     public void created(CPUState Thread)  {
 	if (debug)
 	    Debug.out.println("HLRRobin::created called");
@@ -93,6 +102,7 @@ public class HLRRobin implements HLScheduler_runnables, HLS_switchTo, HLS_portal
 	runnables.add(Thread);
     }
 
+    @Override
     public void switchedTo(CPUState Thread){
       if (debug)
 	  Debug.out.println(DomainName+": HLRRobin::switchedTo called");
@@ -105,12 +115,14 @@ public class HLRRobin implements HLScheduler_runnables, HLS_switchTo, HLS_portal
  	    Debug.out.println(DomainName+": HLRRobin::blockedInPortalCall");
      }
     
+    @Override
     public boolean portalCalled(CPUState Thread){
 	if (debug)
 	    Debug.out.println(DomainName+": HLRRobin::portalCalled called");
 	return true;  // hand-off
     }
 
+    @Override
    public void startGCThread (CPUState interruptedThread, CPUState GCThread) {
        if (debug)
 	   Debug.out.println("HLRRobin::startGCThread called");
@@ -120,6 +132,7 @@ public class HLRRobin implements HLScheduler_runnables, HLS_switchTo, HLS_portal
        HLschedulerSupport.activateThread(GCThread);
     }
 
+    @Override
     public void unblockedGCThread (CPUState GCThread){
  	if (debug){
 	    Debug.out.println("HLRRobin::unblockedGCThread called");
@@ -131,12 +144,14 @@ public class HLRRobin implements HLScheduler_runnables, HLS_switchTo, HLS_portal
       uninterruptable = true;
     }
 
+    @Override
     public void destroyedGCThread (CPUState GCThread){
 	if (debug)
 	    Debug.out.println("HLRRobin::destroyedGCThread called");
 	uninterruptable = false;
     }
    
+    @Override
      public void activated()	  {
 	 if (debug)
 	     Debug.out.println("HLRRobin::activated called");
@@ -166,10 +181,12 @@ public class HLRRobin implements HLScheduler_runnables, HLS_switchTo, HLS_portal
 	  throw new Error("should never return!");
    }
      
+    @Override
      public String toString() {
 	  return "this is a HLRRobin Object";
      }
 
+    @Override
      public void dump() {
 	  runnables.dump();
     }

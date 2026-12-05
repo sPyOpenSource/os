@@ -29,15 +29,16 @@ public class LLRRobin implements  LowLevelScheduler{
     Debug.out = out;
     */
 
-    irq = (IRQ) LookupHelper.waitUntilPortalAvailable(naming,"IRQ");
-    cpuManager = (CPUManager) LookupHelper.waitUntilPortalAvailable(naming,"CPUManager");
-    SMPcpuManager = (SMPCPUManager) LookupHelper.waitUntilPortalAvailable(naming,"SMPCPUManager");
-    LLschedulerSupport = (LLSchedulerSupport) LookupHelper.waitUntilPortalAvailable(naming,"LLSchedulerSupport");
+    irq = (IRQ) naming.lookup("IRQ");
+    cpuManager = (CPUManager) naming.lookup("CPUManager");
+    SMPcpuManager = (SMPCPUManager) naming.lookup("SMPCPUManager");
+    LLschedulerSupport = (LLSchedulerSupport) naming.lookup("LLSchedulerSupport");
     first = null;
     activeDom = null;
     GlobalTimeSlice = GlobalTimeSlice_init = LLschedulerSupport.getDomainTimeslice();
   }
   
+    @Override
     public void registered(int irq_nr){
 	if (debug)
 	    Debug.out.println("LLRRobin init called");
@@ -48,6 +49,7 @@ public class LLRRobin implements  LowLevelScheduler{
 	LLschedulerSupport.tuneTimer(GlobalTimeSlice);
     }
 
+    @Override
      public void interrupt() {
 	 if (debug)
 	     Debug.out.print("\nLLRRobin IRQ CPU:"+MyCPU);
@@ -80,6 +82,7 @@ public class LLRRobin implements  LowLevelScheduler{
 	 throw new Error("should never return!");
   }
 
+    @Override
     public void registerDomain(Domain domain) {
 	  if (debug)
 	      Debug.out.println("LLRRobin registerDomain called");
@@ -103,6 +106,7 @@ public class LLRRobin implements  LowLevelScheduler{
 	      activeDom = first;
     }
      
+    @Override
      public void unregisterDomain(Domain domain) {
 	 if (debug)
 	     Debug.out.println("LLRRobin unregisterDomain called");
@@ -135,6 +139,7 @@ public class LLRRobin implements  LowLevelScheduler{
 	  }  // end while
      }
 
+    @Override
     public void setTimeSlice(Domain domain, int time) {
 	if (debug)
 	    Debug.out.println("LLRRobin: setTimeSlice called");
@@ -159,6 +164,7 @@ public class LLRRobin implements  LowLevelScheduler{
 	throw new Error("System Error");
     }
     
+    @Override
     public void activate_currDomain()    {
 	/*Debug.out.println("LLRRobin::activate_currDomain called (GTS:"+GlobalTimeSlice+" DTSleft:"+ LLschedulerSupport.readTimer()+")");*/
 	 /* is there enougth time left for the current Domain? */
@@ -181,6 +187,7 @@ public class LLRRobin implements  LowLevelScheduler{
 	  throw new Error("should never return!");
      }
     
+    @Override
     public void activate_nextDomain()   {
 	DomainContainer next = nextDomain();
 	
@@ -194,10 +201,12 @@ public class LLRRobin implements  LowLevelScheduler{
 	__activate_currDomain();
     }
 
+    @Override
      public String toString() {
 	  return "this is a LowLevel RoundRobin Scheduler (LLRRobin) Object";
      }
 
+    @Override
      public void dump() {
 	  Debug.out.print("DomainQueue for CPU"+SMPcpuManager.getMyCPU()+":");
 //   	  Debug.out.print("                     (ContainerPoolSize: "+ContainerPoolSize+")");
