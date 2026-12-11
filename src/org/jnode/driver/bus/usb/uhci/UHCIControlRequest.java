@@ -49,6 +49,7 @@ public class UHCIControlRequest extends AbstractUSBControlRequest implements UHC
     @Override
     public void createTDs(UHCIPipe pipe)
         throws USBException {
+        //System.out.println("  createTDs: pipe=" + pipe + ", setupPacket=" + getSetupPacket() + ", dataPacket=" + getDataPacket());
         final SetupPacket setupPacket = getSetupPacket();
 
         // The setup TD

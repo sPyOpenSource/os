@@ -24,6 +24,7 @@ import jx.zero.CPUManager;
 import jx.zero.Clock;
 import jx.zero.InitialNaming;
 import jx.zero.Naming;
+import jx.zero.timer.SleepManager;
 import org.jnode.driver.bus.usb.USBRequest;
 
 /**
@@ -88,7 +89,7 @@ public class AbstractUSBRequest implements USBRequest {
      * @param timeout
      */
     @Override
-    public synchronized void waitUntilComplete(long timeout) {
+    public synchronized void waitUntilComplete(int timeout) {
         // Look the portals up once: every lookup copies a new portal proxy
         // into the heap of the calling domain.
         final Naming naming = InitialNaming.getInitialNaming();
@@ -98,5 +99,6 @@ public class AbstractUSBRequest implements USBRequest {
         while (!isCompleted() && clock.getTimeInMillis() - start < timeout) {
             cpuManager.yield();
         }
+        //clock.mdelay(timeout);
     }
 }

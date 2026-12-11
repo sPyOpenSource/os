@@ -314,9 +314,14 @@ public class USBDevice implements Device, USBConstants {
         if ((this.devId != 0) && (usbAddress != 0)) {
             throw new SecurityException("Cannot overwrite the USB device id.");
         }
+        System.out.println("  setAddress: usbAddress=" + usbAddress + ", devId=" + this.devId);
+        System.out.println("  setAddress: defaultControlPipe=" + defaultControlPipe);
         final USBRequest req =
             defaultControlPipe.createRequest(SetupPacket.createDeviceSetAddressPacket(usbAddress), null);
+        System.out.println("  setAddress: req=" + req);
+        System.out.println("  setAddress: calling syncSubmit");
         defaultControlPipe.syncSubmit(req, SET_TIMEOUT);
+        System.out.println("  setAddress: syncSubmit done");
         this.devId = usbAddress;
     }
 
