@@ -94,11 +94,11 @@ public class AbstractUSBRequest implements USBRequest {
         // into the heap of the calling domain.
         final Naming naming = InitialNaming.getInitialNaming();
         final CPUManager cpuManager = (CPUManager) naming.lookup("CPUManager");
-        final Clock clock = (Clock) naming.lookup("Clock");
-        final int start = clock.getTimeInMillis();
+        final SleepManager clock = (SleepManager) naming.lookup("SleepManager");
+        /*final int start = clock.getTimeInMillis();
         while (!isCompleted() && clock.getTimeInMillis() - start < timeout) {
             cpuManager.yield();
-        }
-        //clock.mdelay(timeout);
+        }*/
+        clock.mdelay(timeout);
     }
 }
