@@ -21,7 +21,9 @@
 package org.jnode.driver.bus.usb.spi;
 
 import jx.zero.CPUManager;
+import jx.zero.Clock;
 import jx.zero.InitialNaming;
+import jx.zero.Naming;
 import org.jnode.driver.bus.usb.USBRequest;
 
 /**
@@ -87,13 +89,14 @@ public class AbstractUSBRequest implements USBRequest {
      */
     @Override
     public synchronized void waitUntilComplete(long timeout) {
-        while (!isCompleted()) {
-            //try {
-                //wait(timeout);
-                for(int i = 0; i < 1000; i++) ((CPUManager)InitialNaming.getInitialNaming().lookup("CPUManager")).yield();
-            //} catch (InterruptedException ex) {
-                // Ignore
-            //}
+        // Look the portals up once: every lookup copies a new portal proxy
+        // into the heap of the calling domain.
+        final Naming naming = InitialNaming.getInitialNaming();
+        final CPUManager cpuManager = (CPUManager) naming.lookup("CPUManager");
+        final Clock clock = (Clock) naming.lookup("Clock");
+        final int start = clock.getTimeInMillis();
+        while (!isCompleted() && clock.getTimeInMillis() - start < timeout) {
+            cpuManager.yield();
         }
     }
 }
