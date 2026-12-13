@@ -7,6 +7,9 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import jx.zero.Service;
 import jx.zero.InitialNaming;
+import jx.zero.timer.SleepManager;
+import org.jnode.driver.bus.usb.USBHubMonitor;
+import org.jnode.driver.bus.usb.uhci.UHCIDriver;
 
 /*
  * This class is *not* a PCIDevice, because it implements only the
@@ -146,8 +149,13 @@ public class PCIGod implements PCIAccess, PCIHB, PCI, Service {
       for(int i = 0; i < devices.size(); ++i){
 	PCIDevice dev = (PCIDevice)devices.elementAt(i);
         if(PCICodes.lookupClass(dev.getClassCode()).startsWith("USB")){
-                System.out.println("USB found");
-                //new UHCICore(dev);
+            System.out.println("USB found");
+            //new UHCICore(dev);
+            //UHCIDriver driver = new UHCIDriver(dev, (SleepManager)IO.getMemory().getInitialNaming().lookup("SleepManager"));
+            //USBHubMonitor monitor = new USBHubMonitor(dev, driver.getAPI(), (SleepManager)IO.getMemory().getInitialNaming().lookup("SleepManager"));
+            // Wire USB mass storage devices: on attach, mount a FatFileSystem
+            //monitor.addAttachListener(new USBStorageMount());
+            //monitor.startMonitor();
         }
 	int irq = dev.getInterruptLine();
 	System.out.println(dev.getAddress().toString() + ": " +

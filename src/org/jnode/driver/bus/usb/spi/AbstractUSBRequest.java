@@ -94,11 +94,16 @@ public class AbstractUSBRequest implements USBRequest {
         // into the heap of the calling domain.
         final Naming naming = InitialNaming.getInitialNaming();
         final CPUManager cpuManager = (CPUManager) naming.lookup("CPUManager");
-        final SleepManager clock = (SleepManager) naming.lookup("SleepManager");
-        /*final int start = clock.getTimeInMillis();
+        final Clock clock = (Clock) naming.lookup("Clock");
+        if (clock == null) {
+            return;
+        }
+        final int start = clock.getTimeInMillis();
         while (!isCompleted() && clock.getTimeInMillis() - start < timeout) {
-            cpuManager.yield();
-        }*/
-        clock.mdelay(timeout);
+            // Do not yield here: yield() -> threadyield() -> switch_to() can crash
+            // if curthr() is NULL in this context. The USB transfer completes in
+            // interrupt context (not a Java thread), so yielding is not required.
+        }
+        //clock.mdelay(timeout);
     }
 }

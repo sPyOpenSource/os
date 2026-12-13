@@ -117,6 +117,9 @@ public class USBHubMonitor implements USBConstants {
     public USBHubMonitor(Device hubDevice, USBHostControllerAPI hub, SleepManager sleepManager) {
         this.sleepManager = sleepManager;
         this.hubDevice = hubDevice;
+        if (hub == null) {
+            throw new IllegalArgumentException("USBHostControllerAPI is null");
+        }
         this.hub = hub.getRootHUB();
         api = (UHCICore)hub;
         //this.dm = hubDevice.getManager();

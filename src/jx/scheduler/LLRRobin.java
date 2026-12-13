@@ -21,6 +21,9 @@ public class LLRRobin implements  LowLevelScheduler{
 
   public LLRRobin() {
     Naming naming= (Naming) InitialNaming.getInitialNaming();
+    if (naming == null)
+        throw new Error("LLRRobin: InitialNaming.getInitialNaming() returned null - "
+                        + "naming service not available");
     /* init Debug.out */
     /*
     DebugChannel d = (DebugChannel) naming.lookup("DebugChannel0");
@@ -30,9 +33,18 @@ public class LLRRobin implements  LowLevelScheduler{
     */
 
     irq = (IRQ) naming.lookup("IRQ");
+    if (irq == null)
+        throw new Error("LLRRobin: naming.lookup(\"IRQ\") returned null");
     cpuManager = (CPUManager) naming.lookup("CPUManager");
+    if (cpuManager == null)
+        throw new Error("LLRRobin: naming.lookup(\"CPUManager\") returned null");
     SMPcpuManager = (SMPCPUManager) naming.lookup("SMPCPUManager");
+    if (SMPcpuManager == null)
+        throw new Error("LLRRobin: naming.lookup(\"SMPCPUManager\") returned null");
     LLschedulerSupport = (LLSchedulerSupport) naming.lookup("LLSchedulerSupport");
+    if (LLschedulerSupport == null)
+        throw new Error("LLRRobin: naming.lookup(\"LLSchedulerSupport\") returned null - "
+                        + "is the LLSchedulerSupport portal registered before LLRRobin construction?");
     first = null;
     activeDom = null;
     GlobalTimeSlice = GlobalTimeSlice_init = LLschedulerSupport.getDomainTimeslice();
@@ -52,7 +64,7 @@ public class LLRRobin implements  LowLevelScheduler{
     @Override
      public void interrupt() {
 	 if (debug)
-	     Debug.out.print("\nLLRRobin IRQ CPU:"+MyCPU);
+	     Debug.out.print("\nLLRRobin IRQ CPU:" + MyCPU);
 	 DomainContainer next;
 
 	 if (activeDom == null) {
@@ -94,7 +106,7 @@ public class LLRRobin implements  LowLevelScheduler{
 
 	  for (DomainContainer c = first; c != null; c=c.next) 
 	       if (c.domain == domain) {
-		    Debug.out.println("Domain "+"XXX"+" already registered.");
+		    Debug.out.println("Domain " + "XXX" + " already registered.");
 		    return;
 	       }
 	  
@@ -146,11 +158,11 @@ public class LLRRobin implements  LowLevelScheduler{
 	if (time == 0)
 	    time = GlobalTimeSlice_init;
 	if (time < 0) {
-	    Debug.out.println("requested TimeSlice ("+time+") is less than 0");
+	    Debug.out.println("requested TimeSlice (" + time + ") is less than 0");
 	    time = GlobalTimeSlice_init;
 	}
 	if (time > GlobalTimeSlice_init) {
-	    Debug.out.println("requested TimeSlice ("+time+") is bigger than global TimeSlice ("+GlobalTimeSlice+")");
+	    Debug.out.println("requested TimeSlice (" + time + ") is bigger than global TimeSlice (" + GlobalTimeSlice + ")");
 	    time = GlobalTimeSlice_init;
 	}
 	for (DomainContainer c = first; c != null; c=c.next) {
@@ -169,6 +181,10 @@ public class LLRRobin implements  LowLevelScheduler{
 	/*Debug.out.println("LLRRobin::activate_currDomain called (GTS:"+GlobalTimeSlice+" DTSleft:"+ LLschedulerSupport.readTimer()+")");*/
 	 /* is there enougth time left for the current Domain? */
  //Debug.out.println("\nrest:"+ LLschedulerSupport.readTimer()+" GTS:"+GlobalTimeSlice);
+        if (LLschedulerSupport == null)
+            throw new Error("LLRRobin.activate_currDomain: LLschedulerSupport is null");
+        if (activeDom == null)
+            throw new Error("LLRRobin.activate_currDomain: activeDom is null");
 	 GlobalTimeSlice += LLschedulerSupport.readTimer()-activeDom.DomainTimeSlice;
 
 	 if (GlobalTimeSlice >= 0) 	    /* activate current Domainn */
@@ -181,6 +197,10 @@ public class LLRRobin implements  LowLevelScheduler{
     }
 
      private void __activate_currDomain()    {
+        if (LLschedulerSupport == null)
+            throw new Error("LLRRobin.__activate_currDomain: LLschedulerSupport is null");
+        if (activeDom == null)
+            throw new Error("LLRRobin.__activate_currDomain: activeDom is null");
 	  LLschedulerSupport.tuneTimer(activeDom.DomainTimeSlice);
 	  
 	  LLschedulerSupport.activateDomain(activeDom.domain);
@@ -208,11 +228,11 @@ public class LLRRobin implements  LowLevelScheduler{
 
     @Override
      public void dump() {
-	  Debug.out.print("DomainQueue for CPU"+SMPcpuManager.getMyCPU()+":");
+	  Debug.out.print("DomainQueue for CPU" + SMPcpuManager.getMyCPU() + ":");
 //   	  Debug.out.print("                     (ContainerPoolSize: "+ContainerPoolSize+")");
    	  Debug.out.println("");
 	  if (activeDom != null) {
-	      Debug.out.print("Running domain: "/*+activeDom.domain.getID()*/+"(");
+	      Debug.out.print("Running domain: "/*+activeDom.domain.getID()*/ + "(");
 	      LLschedulerSupport.printDomainName(activeDom.domain);
 	      Debug.out.println(")");
 	      LLschedulerSupport.dumpHLSched(activeDom.domain);
@@ -222,7 +242,7 @@ public class LLRRobin implements  LowLevelScheduler{
               if (c == activeDom){
 		  continue;
               }
-	      Debug.out.print("Threads in Domain "/*+activeDom.domain.getID()*/+"(");
+	      Debug.out.print("Threads in Domain "/*+activeDom.domain.getID()*/ + "(");
 	      LLschedulerSupport.printDomainName(c.domain);
 	      Debug.out.println(")");
 	      LLschedulerSupport.dumpHLSched(c.domain);
@@ -230,7 +250,6 @@ public class LLRRobin implements  LowLevelScheduler{
     }
 
      /************** private methods ************************************/     
-
      private DomainContainer nextDomain() {
 	  if (activeDom.next != null)
 	      return activeDom.next;
@@ -240,15 +259,14 @@ public class LLRRobin implements  LowLevelScheduler{
 
      /**************************************************/     
      private DomainContainer ContainerPool = null;
-     private int ContainerPoolSize=0;
+     private int ContainerPoolSize = 0;
 
      private DomainContainer getNewContainer(Domain dom)   {
-	  
 	  DomainContainer c = ContainerPool;
 	  if (c == null) {
 	       ContainerPoolSize++;
 	       if (debug)
-		   Debug.out.println("LLRRobin: ContainerPool empty, new size: "+ContainerPoolSize);
+		   Debug.out.println("LLRRobin: ContainerPool empty, new size: " + ContainerPoolSize);
 	      return new DomainContainer(dom);
 	  }
 	  ContainerPool=ContainerPool.next;

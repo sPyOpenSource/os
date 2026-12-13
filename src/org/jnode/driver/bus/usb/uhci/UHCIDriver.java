@@ -49,7 +49,8 @@ public class UHCIDriver extends AbstractHostControllerDriver {
         try {
             core = new UHCICore(device, sm);
         } catch (Exception ex) {
-            //Logger.getLogger(UHCIDriver.class.getName()).log(Level.SEVERE, null, ex);
+            System.out.println("UHCIDriver: failed to initialize UHCI core: " + ex);
+            throw new RuntimeException("UHCIDriver initialization failed", ex);
         }
     }
 
