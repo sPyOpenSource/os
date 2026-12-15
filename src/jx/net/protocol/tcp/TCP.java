@@ -29,6 +29,8 @@ public class TCP implements IPConsumer, Runnable {
     private static final int INITIAL_BUFFER_SIZE = 50;
 
     NetInit net;
+    // the sockets use it for their timeouts
+    final TimerManager timerManager;
 
     /*public TCP(IPProducer lowerProducer, jx.net.NetInit net, final TimerManager timerManager) {
 	// bei der IP-Schicht anmelden
@@ -49,6 +51,7 @@ public class TCP implements IPConsumer, Runnable {
 	filledBufs = new MultiThreadList();
 
 	this.net = net;
+	this.timerManager = timerManager;
 	tcpSockets = new Vector();
 	tcpServerSockets = new TCPSocket[65536];
 
@@ -62,15 +65,24 @@ public class TCP implements IPConsumer, Runnable {
 		    while (true) {
 			cpuManager.block();
 			for (int i = 0; i < 65536; i++)
-			    if (tcpServerSockets[i] != null)
-				tcpServerSockets[i].processServerSocket();
+			    if (tcpServerSockets[i] != null) {
+				try {
+				    tcpServerSockets[i].processServerSocket();
+				} catch (Throwable t) {
+				    Debug.out.println("TCP: check of server socket failed: " + t.getMessage());
+				}
+			    }
 			
 			//if (debug) Debug.out.println("check all ClientSockets");
 			Enumeration e = tcpSockets.elements();
 			TCPSocket comp;
 			while (e.hasMoreElements()) {
 			    comp = (TCPSocket) e.nextElement();
-			    comp.processClientSocket();
+			    try {
+				comp.processClientSocket();
+			    } catch (Throwable t) {
+				Debug.out.println("TCP: check of socket failed: " + t.getMessage());
+			    }
 			}
 		    }
 		}
@@ -141,8 +153,9 @@ public class TCP implements IPConsumer, Runnable {
     // wird von IP aufgerufen, wenn TCP-Paket ankommt
     @Override
     public Memory processIP(IPData data) {
+	// TCPFormat adds the length of the Ethernet and IP headers itself.
+	// The size was set by IP; the frame can be longer (padding, checksum).
 	data.setOffset(0);
-	data.setSize(data.getMemory().size());
 
 	/* get free buffer */
 	if (debug) Debug.out.println("IP packet received");
@@ -172,10 +185,15 @@ public class TCP implements IPConsumer, Runnable {
 	    // wait for packets
 	    if (debug) Debug.out.println("Blocked on input queue (sz:#" + filledBufs.size() + ")");
 	    IPData data = (IPData)filledBufs.undockFirstElement();
-	    if (data == null) throw new Error ("no filled Buffers");
+	    if (data == null) continue;  // spurious wakeup
 	    if (debug) Debug.out.println("\nBlock on input queue released");
 
-	    data = dispatch(data);
+	    // This thread serves all connections, it must survive a bad packet
+	    try {
+		data = dispatch(data);
+	    } catch (Throwable t) {
+		Debug.out.println("TCP: packet dropped: " + t.getMessage());
+	    }
 
 	    usableBufs.appendElement(data);
 	}
@@ -184,9 +202,6 @@ public class TCP implements IPConsumer, Runnable {
     private IPData dispatch(IPData data){
 	    IPAddress sourceIP = data.getSourceAddress();
 	    IPAddress destinationIP = data.getDestinationAddress();
-            data.setSize(data.Size() - 38);
-            if (data.Size() == 26) data.setSize(24);
-            Debug.out.println("size: " + data.Size());
 	    TCPFormat tcpPacket = new TCPFormat(data, sourceIP, destinationIP);
 	    int tcpSourcePort = tcpPacket.getSourcePort();
 	    int tcpDestinationPort = tcpPacket.getDestinationPort();
@@ -205,7 +220,7 @@ public class TCP implements IPConsumer, Runnable {
 	    if (!tcpPacket.isChecksumValid()) {
 		tcpPacket.dump();
 		Debug.out.println("TCP-Packet dropped due to invalid checksum");
-		//return data;
+		return data;
 	    }
 	    // Does the package belong to an existing connection? 
 	    if ((sock = findSocket(sourceIP, destinationIP, tcpSourcePort, tcpDestinationPort)) != null) {

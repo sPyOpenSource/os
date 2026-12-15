@@ -85,7 +85,7 @@ class NetImpl implements NetworkDevice {
     public void setReceiveMode(int mode) {}
 
     @Override
-    public Memory transmit1(Memory buf, int offset, int size) {
+    public Memory transmit(Memory buf, int offset, int size) {
 	net.send(buf, offset, size);
 	return buf;
     }

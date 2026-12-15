@@ -78,7 +78,7 @@ public class Vector<E> extends AbstractList<E> implements List<E>, Cloneable, Se
 	try
         {
             Vector<E> v = (Vector<E>) super.clone();
-            v.elementData = Arrays.copyOf(elementData, elementCount);
+            v.elementData = resize(elementCount);
             v.modCount = 0;
             return v;
         }
@@ -93,7 +93,7 @@ public class Vector<E> extends AbstractList<E> implements List<E>, Cloneable, Se
 	modCount++;
         int oldCapacity = elementData.length;
         if (elementCount < oldCapacity) {
-            elementData = Arrays.copyOf(elementData, elementCount);
+            elementData = resize(elementCount);
         }
     }
     
@@ -128,7 +128,14 @@ public class Vector<E> extends AbstractList<E> implements List<E>, Cloneable, Se
             newCapacity = minCapacity;
         if (newCapacity - MAX_ARRAY_SIZE > 0)
             newCapacity = hugeCapacity(minCapacity);
-        elementData = Arrays.copyOf(elementData, newCapacity);
+        elementData = resize(newCapacity);
+    }
+
+    /** Arrays.copyOf() cannot be used: it needs Class.getComponentType(), which JX does not implement */
+    private Object[] resize(int newCapacity) {
+        Object[] copy = new Object[newCapacity];
+        System.arraycopy(elementData, 0, copy, 0, Math.min(elementCount, newCapacity));
+        return copy;
     }
 
     private static int hugeCapacity(int minCapacity) {

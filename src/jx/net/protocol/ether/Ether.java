@@ -122,7 +122,7 @@ public class Ether implements PacketsProducer, EtherProducer {
 		    if (dumpAll) {
 			e.dump();
 		    }
-		    Memory ret = dev.transmit1(buf, offset, EtherFormat.requiresSpace() + size);		    
+		    Memory ret = dev.transmit(buf, offset, EtherFormat.requiresSpace() + size);		    
 		    //ret = ret.revoke();		    
 		    return ret;
 		}
