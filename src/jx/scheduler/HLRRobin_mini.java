@@ -22,7 +22,7 @@ public class HLRRobin_mini implements HLScheduler_runnables, HLS_GCThread {
     private CPUState unINTthread = null;
 
     public String DomainName = "";   //test
-    private final boolean debug = true;   //test
+    private final boolean debug = false;   //test
 
     public HLRRobin_mini() {
 	domainZero = InitialNaming.getInitialNaming();
@@ -85,52 +85,53 @@ public class HLRRobin_mini implements HLScheduler_runnables, HLS_GCThread {
     }
  
     @Override
-  public void startGCThread (CPUState interruptedThread, CPUState GCThread) {
-     //Debug.out.println(DomainName+": HLRRobin_mini::startGCThread called");
-     if (interruptedThread != null)
-       runnables.add(interruptedThread);
-     uninterruptable = true;
-     HLschedulerSupport.activateThread(GCThread);
+    public void startGCThread (CPUState interruptedThread, CPUState GCThread) {
+        //Debug.out.println(DomainName+": HLRRobin_mini::startGCThread called");
+        if (interruptedThread != null)
+            runnables.add(interruptedThread);
+        uninterruptable = true;
+        HLschedulerSupport.activateThread(GCThread);
     }
   
     @Override
     public void unblockedGCThread (CPUState GCThread){
-      //Debug.out.println(DomainName+": HLRRobin_mini::unblockedGCThread called");
-      if (uninterruptable == true)
-	throw new Error("should not happen!");  
-      unINTthread = GCThread;
-      uninterruptable = true;
+        //Debug.out.println(DomainName+": HLRRobin_mini::unblockedGCThread called");
+        if (uninterruptable == true)
+            throw new Error("should not happen!");  
+        unINTthread = GCThread;
+        uninterruptable = true;
     }
     
     @Override
     public void destroyedGCThread (CPUState GCThread){
-     //Debug.out.println(DomainName+": HLRRobin_mini::destroyedGCThread called");
-     uninterruptable = false;
+        //Debug.out.println(DomainName+": HLRRobin_mini::destroyedGCThread called");
+        uninterruptable = false;
     }
    
     @Override
-     public void activated()	  {
-	 //Debug.out.println(DomainName+": HLRRobin_mini::activated called");
-	 CPUState t = (CPUState)runnables.removeFirst();
+    public void activated() {
+	//Debug.out.println(DomainName+": HLRRobin_mini::activated called");
+	CPUState t = (CPUState)runnables.removeFirst();
 
-	  if (uninterruptable == true)
+	if (uninterruptable == true)
 	    HLschedulerSupport.activateThread(unINTthread);
 
-	  if (t == null) {  /* runQ empty*/
-	      /*Debug.out.println("runQ empty ->yield!?");*/
-	      HLschedulerSupport.clearMyRunnableFlag();
-	      HLschedulerSupport.yield();
-	      throw new Error("should never return! (A)");
-	  }
+	if (t == null) {  /* runQ empty*/
+	    /*Debug.out.println("runQ empty ->yield!?");*/
+	    HLschedulerSupport.clearMyRunnableFlag();
+	    HLschedulerSupport.yield();
+	    throw new Error("should never return! (A)");
+	}
 	  
-	  HLschedulerSupport.activateThread(t);
-	  throw new Error("should never return! (C)");
+	HLschedulerSupport.activateThread(t);
+	throw new Error("should never return! (C)");
     }
      
     @Override
-     public void dump() {
-	  if(uninterruptable == true)
-	      { Debug.out.print("U:"); HLschedulerSupport.dumpThread(unINTthread);}
- 	  runnables.dump();
+    public void dump() {
+	if(uninterruptable == true) { 
+            Debug.out.print("U:"); HLschedulerSupport.dumpThread(unINTthread);
+        }
+ 	runnables.dump();
     }
 }

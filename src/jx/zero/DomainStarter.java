@@ -187,10 +187,10 @@ public class DomainStarter {
 	Debug.out.println("use library " + lib);
     }
 
-    if (schedName != null) {
-	 schedulers =  new String[]{schedName};
-	 libs = new String[] {"scheduler.jll"};
-    }
+    //if (schedName != null) {
+	 schedulers =  new String[]{"jx/scheduler/HLRRobin"};
+	 libs = new String[] {"zero.jll"};
+    //}
 
     Domain domain = dm.createDomain(title,   /* title */
 				    null,    /* CPU-Objects */

@@ -1,9 +1,11 @@
 package jx.scheduler;
 
 import jx.zero.*;
+import jx.zero.debug.DebugChannel;
+import jx.zero.debug.DebugOutputStream;
 import jx.zero.debug.DebugPrintStream;
 
-public class LLRRobin implements  LowLevelScheduler{
+public class LLRRobin implements LowLevelScheduler {
 
     IRQ irq;
     CPUManager cpuManager;
@@ -17,38 +19,38 @@ public class LLRRobin implements  LowLevelScheduler{
     private int GlobalTimeSlice_init = 0;
     private int GlobalTimeSlice = 0; //amount of time left for current domain
 
-    private final boolean debug = false;
+    private final boolean debug = true;
 
-  public LLRRobin() {
-    Naming naming= (Naming) InitialNaming.getInitialNaming();
-    if (naming == null)
-        throw new Error("LLRRobin: InitialNaming.getInitialNaming() returned null - "
-                        + "naming service not available");
-    /* init Debug.out */
-    /*
-    DebugChannel d = (DebugChannel) naming.lookup("DebugChannel0");
-    if (d == null) throw new Error("DebugChannel0 Portal not found");
-    out = new DebugPrintStream(new DebugOutputStream(d));
-    Debug.out = out;
-    */
+    public LLRRobin() {
+        Naming naming= (Naming) InitialNaming.getInitialNaming();
+        if (naming == null)
+            throw new Error("LLRRobin: InitialNaming.getInitialNaming() returned null - "
+                            + "naming service not available");
+        /* init Debug.out */
 
-    irq = (IRQ) naming.lookup("IRQ");
-    if (irq == null)
-        throw new Error("LLRRobin: naming.lookup(\"IRQ\") returned null");
-    cpuManager = (CPUManager) naming.lookup("CPUManager");
-    if (cpuManager == null)
-        throw new Error("LLRRobin: naming.lookup(\"CPUManager\") returned null");
-    SMPcpuManager = (SMPCPUManager) naming.lookup("SMPCPUManager");
-    if (SMPcpuManager == null)
-        throw new Error("LLRRobin: naming.lookup(\"SMPCPUManager\") returned null");
-    LLschedulerSupport = (LLSchedulerSupport) naming.lookup("LLSchedulerSupport");
-    if (LLschedulerSupport == null)
-        throw new Error("LLRRobin: naming.lookup(\"LLSchedulerSupport\") returned null - "
-                        + "is the LLSchedulerSupport portal registered before LLRRobin construction?");
-    first = null;
-    activeDom = null;
-    GlobalTimeSlice = GlobalTimeSlice_init = LLschedulerSupport.getDomainTimeslice();
-  }
+        DebugChannel d = (DebugChannel) naming.lookup("DebugChannel0");
+        if (d == null) throw new Error("DebugChannel0 Portal not found");
+        out = new DebugPrintStream(new DebugOutputStream(d));
+        Debug.out = out;
+
+
+        irq = (IRQ) naming.lookup("IRQ");
+        if (irq == null)
+            throw new Error("LLRRobin: naming.lookup(\"IRQ\") returned null");
+        cpuManager = (CPUManager) naming.lookup("CPUManager");
+        if (cpuManager == null)
+            throw new Error("LLRRobin: naming.lookup(\"CPUManager\") returned null");
+        SMPcpuManager = (SMPCPUManager) naming.lookup("SMPCPUManager");
+        if (SMPcpuManager == null)
+            throw new Error("LLRRobin: naming.lookup(\"SMPCPUManager\") returned null");
+        LLschedulerSupport = (LLSchedulerSupport) naming.lookup("LLSchedulerSupport");
+        if (LLschedulerSupport == null)
+            throw new Error("LLRRobin: naming.lookup(\"LLSchedulerSupport\") returned null - "
+                            + "is the LLSchedulerSupport portal registered before LLRRobin construction?");
+        first = null;
+        activeDom = null;
+        GlobalTimeSlice = GlobalTimeSlice_init = LLschedulerSupport.getDomainTimeslice();
+    }
   
     @Override
     public void registered(int irq_nr){
@@ -57,8 +59,10 @@ public class LLRRobin implements  LowLevelScheduler{
 	MyCPU = SMPcpuManager.getMyCPU();
 
 	irq.installFirstLevelHandler(irq_nr, this);
-	irq.enableIRQ(irq_nr);
-	LLschedulerSupport.tuneTimer(GlobalTimeSlice);
+	/* Do not enable/tune timer IRQ during early boot; it can preempt before
+	 * domain/thread setup is complete. */
+	// irq.enableIRQ(irq_nr);
+	// LLschedulerSupport.tuneTimer(GlobalTimeSlice);
     }
 
     @Override
@@ -169,7 +173,8 @@ public class LLRRobin implements  LowLevelScheduler{
 	    if (c.domain == domain) {
 		c.DomainTimeSlice = time;
 		return;
-	    }}
+	    }
+        }
 	Debug.out.print("Domain ");
 	LLschedulerSupport.printDomainName(domain);
 	Debug.out.println(" not registered.");
@@ -183,6 +188,9 @@ public class LLRRobin implements  LowLevelScheduler{
  //Debug.out.println("\nrest:"+ LLschedulerSupport.readTimer()+" GTS:"+GlobalTimeSlice);
         if (LLschedulerSupport == null)
             throw new Error("LLRRobin.activate_currDomain: LLschedulerSupport is null");
+        if (activeDom == null) {
+            activeDom = first;
+        }
         if (activeDom == null)
             throw new Error("LLRRobin.activate_currDomain: activeDom is null");
 	 GlobalTimeSlice += LLschedulerSupport.readTimer()-activeDom.DomainTimeSlice;
@@ -211,23 +219,27 @@ public class LLRRobin implements  LowLevelScheduler{
     public void activate_nextDomain()   {
 	DomainContainer next = nextDomain();
 	
-	if (next == null) 
+	if (next == null)
+	      next = activeDom;
+	if (next == null)
+	      next = first;
+	if (next == null)
 	      throw new Error("LLRRobin::activate_nextDomain: System error: no Domain found!!");
 
 	activeDom = next;
 	
 	/* reset TimeSlice for new Domain */
-	GlobalTimeSlice = GlobalTimeSlice_init-activeDom.DomainTimeSlice;
+	GlobalTimeSlice = GlobalTimeSlice_init - activeDom.DomainTimeSlice;
 	__activate_currDomain();
     }
 
     @Override
-     public String toString() {
-	  return "this is a LowLevel RoundRobin Scheduler (LLRRobin) Object";
-     }
+    public String toString() {
+        return "this is a LowLevel RoundRobin Scheduler (LLRRobin) Object";
+    }
 
     @Override
-     public void dump() {
+    public void dump() {
 	  Debug.out.print("DomainQueue for CPU" + SMPcpuManager.getMyCPU() + ":");
 //   	  Debug.out.print("                     (ContainerPoolSize: "+ContainerPoolSize+")");
    	  Debug.out.println("");
@@ -251,10 +263,11 @@ public class LLRRobin implements  LowLevelScheduler{
 
      /************** private methods ************************************/     
      private DomainContainer nextDomain() {
+	  if (activeDom == null)
+	      return first;
 	  if (activeDom.next != null)
 	      return activeDom.next;
-	  else
-	       return first;
+	  return first;
      }
 
      /**************************************************/     
@@ -276,23 +289,23 @@ public class LLRRobin implements  LowLevelScheduler{
 	  return c;
      }
      
-     private void releaseContainer(DomainContainer c)	  {
-	       c.domain = null;
-	       c.DomainTimeSlice = GlobalTimeSlice_init;
-	       c.next = ContainerPool;
-	       ContainerPool = c;
-     }
+    private void releaseContainer(DomainContainer c)	  {
+	c.domain = null;
+	c.DomainTimeSlice = GlobalTimeSlice_init;
+	c.next = ContainerPool;
+	ContainerPool = c;
+    }
      
-/*  Helper Class */
-     class DomainContainer {
-	  Domain domain;
-	  int DomainTimeSlice;
-	  DomainContainer next;
+    /*  Helper Class */
+    class DomainContainer {
+	Domain domain;
+	int DomainTimeSlice;
+	DomainContainer next;
 	  
-	  public DomainContainer(Domain content)  {
-	       this.domain=content;
-	       DomainTimeSlice = GlobalTimeSlice_init;
-	       next = null;
-	  }
-     }
+	public DomainContainer(Domain content)  {
+	    this.domain=content;
+	    DomainTimeSlice = GlobalTimeSlice_init;
+	    next = null;
+	}
+    }
 }
