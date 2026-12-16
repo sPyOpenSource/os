@@ -392,6 +392,20 @@ public class USBDevice implements Device, USBConstants {
     }
 
     /**
+     * Is this device still plugged in? False also if it has been plugged in again, because then it
+     * must be enumerated again.
+     */
+    public final boolean isConnected() throws USBException {
+        final USBHubAPI hub = bus.getHcApi().getRootHUB();
+        for (int port = 0; port < hub.getNumPorts(); port++) {
+            if (hub.getDevice(port) == this) {
+                return hub.isPortConnected(port) && !hub.isPortConnectionStatusChanged(port);
+            }
+        }
+        return false;
+    }
+
+    /**
      * Gets the default control pipe.
      *
      * @return Returns the defaultControlPipe.

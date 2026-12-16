@@ -13,7 +13,6 @@ public class TimerManagerImpl implements TimerManager, Service {
     // a list of timer-objects; sorted via the expiration entry, next expiration first
     TimerEntry firsttimer;
     TimerEntry helptimer;
-    TimerEntry previous;
     int ticks;
 
     TimerHandler unblockHandler;
@@ -119,7 +118,10 @@ public class TimerManagerImpl implements TimerManager, Service {
     }
     public Timer addTimerEntry(TimerEntry timer) {
 	TimerEntry helper = firsttimer;
+	TimerEntry previous = null;
 
+	timer.set_previous(null);
+	timer.set_next(null);
 	if (firsttimer == null) {
 		firsttimer = timer;
 	} else {
@@ -128,6 +130,7 @@ public class TimerManagerImpl implements TimerManager, Service {
 		    helper = helper.get_next();
 	    }
 	    if (previous != null) previous.set_next(timer);
+	    else firsttimer = timer;
 	    timer.set_next(helper);
 	    if (helper != null) helper.set_previous(timer);
 	    timer.set_previous(previous);

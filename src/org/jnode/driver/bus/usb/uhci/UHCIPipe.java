@@ -132,6 +132,7 @@ public class UHCIPipe implements USBPipe, USBConstants {
 
     /**
      * Is this a control pipe.
+     * @return 
      */
     @Override
     public final boolean isControlPipe() {
@@ -140,6 +141,7 @@ public class UHCIPipe implements USBPipe, USBConstants {
 
     /**
      * Is this an interrupt pipe.
+     * @return 
      */
     @Override
     public final boolean isInterruptPipe() {
@@ -148,6 +150,7 @@ public class UHCIPipe implements USBPipe, USBConstants {
 
     /**
      * Is this a isochronous pipe.
+     * @return 
      */
     @Override
     public boolean isIsochronousPipe() {
@@ -156,6 +159,7 @@ public class UHCIPipe implements USBPipe, USBConstants {
 
     /**
      * Is this a bulk pipe.
+     * @return 
      */
     @Override
     public boolean isBulkPipe() {
@@ -164,6 +168,7 @@ public class UHCIPipe implements USBPipe, USBConstants {
 
     /**
      * Is this pipe open.
+     * @return 
      */
     @Override
     public final boolean isOpen() {
@@ -171,33 +176,64 @@ public class UHCIPipe implements USBPipe, USBConstants {
     }
 
     /**
-     * Open this pipe.
+     * Open this pipe. Must not be called with the interrupts off.
      *
      * @throws USBException
      */
+    @Override
     public void open() throws USBException {
-        if (!this.open) {
-            pm.add(this);
-            skelQH.insertLink(qh);
-            this.open = true;
+        pm.disableInterrupts();
+        try {
+            if (!this.open) {
+                pm.add(this);
+                skelQH.insertLink(qh);
+                this.open = true;
+            }
+        } finally {
+            pm.enableInterrupts();
         }
     }
 
     /**
-     * Close this pipe.
+     * Close this pipe. The requests that are not finished fail at once, without an event for the
+     * listeners. Must not be called with the interrupts off.
      */
+    @Override
     public void close() {
-        if (this.open) {
+        pm.disableInterrupts();
+        try {
+            if (!this.open) {
+                return;
+            }
+            this.open = false;
             skelQH.removeLink(qh);
             pm.remove(this);
-            this.open = false;
+            if (activeRequest != null) {
+                qh.remove(activeRequest);
+                cancel(activeRequest);
+                activeRequest = null;
+            }
+            while (!queue.isEmpty()) {
+                cancel(queue.poll());
+            }
+        } finally {
+            pm.enableInterrupts();
         }
+        // The controller can use the structures of this pipe until the frame is over
+        pm.waitForNextFrame();
+    }
+
+    private static void cancel(USBRequest request) {
+        final AbstractUSBRequest req = (AbstractUSBRequest) request;
+        req.setStatus(USBREQ_ST_TIMEOUT);
+        req.setCompleted(true);
     }
 
     /**
      * Submit a given request via this pipe and return immediately.
      *
      * @param request
+     * @throws org.jnode.driver.bus.usb.USBException
      */
     @Override
     public synchronized void asyncSubmit(USBRequest request) throws USBException {
@@ -228,10 +264,16 @@ public class UHCIPipe implements USBPipe, USBConstants {
      *
      * @param request
      * @param timeout
+     * @throws org.jnode.driver.bus.usb.USBException
      */
     @Override
     public void syncSubmit(USBRequest request, int timeout) throws USBException {
         asyncSubmit(request);
+        if (!open) {
+            // Closed by another thread, perhaps before it could see this request
+            abort((UHCIRequest) request);
+            throw new USBException("Not open");
+        }
         pm.waitFor(request, timeout);
         if (!request.isCompleted()) {
             abort((UHCIRequest) request);
@@ -288,8 +330,9 @@ public class UHCIPipe implements USBPipe, USBConstants {
                     qh.remove(req);
                     this.activeRequest = null;
                     finished = req;
-                    // If interrupt, then restart the interrupt
-                    if (isInterruptPipe() && open) {
+                    // If interrupt, then restart the interrupt. After an error the driver decides:
+                    // an endpoint that is halted, or a device that is gone, would fail forever.
+                    if (isInterruptPipe() && (req.getStatus() & USBREQ_ST_ERROR_MASK) == 0) {
                         firePipeEvent(req);
                         finished = null;
                         try {
@@ -422,12 +465,6 @@ public class UHCIPipe implements USBPipe, USBConstants {
         final int max = listeners.size();
         final int status = request.getStatus();
         final boolean error = ((status & USBREQ_ST_ERROR_MASK) != 0);
-        if (error && isInterruptPipe()) {
-            if ((status & USBREQ_ST_NAK) != 0) {
-                // No interrupt, ignore event
-                return;
-            }
-        }
         for (int i = 0; i < max; i++) {
             USBPipeListener l = (USBPipeListener) listeners.get(i);
             if (error) {
@@ -461,6 +498,7 @@ public class UHCIPipe implements USBPipe, USBConstants {
 
     /**
      * Gets the maximum packet size to use in this pipe.
+     * @return 
      */
     protected final int getMaxPacketSize() {
         if (maxPktSize > 0) {

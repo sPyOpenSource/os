@@ -202,6 +202,16 @@ public class UHCICore implements USBHostControllerAPI, UHCIConstants, FirstLevel
     }
 
     /**
+     * Close all pipes of a device that is gone. Threads that wait for a request get an error.
+     *
+     * @param device
+     */
+    @Override
+    public void closePipes(USBDevice device) {
+        pipeMgr.closePipes(device);
+    }
+
+    /**
      * @see org.jnode.system.resource.IRQHandler#handleInterrupt(int)
      */
     @Override

@@ -49,6 +49,13 @@ public interface USBHostControllerAPI {
     public USBPipe createPipe(USBEndPoint endPoint);
 
     /**
+     * Close all pipes of a device that is gone. Threads that wait for a request get an error.
+     *
+     * @param device
+     */
+    public void closePipes(USBDevice device);
+
+    /**
      * Gets the API to control the root HUB.
      * @return 
      */
