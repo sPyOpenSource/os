@@ -129,13 +129,13 @@ public class UHCIRootHub implements USBHubAPI, UHCIConstants {
         //try {
             testPort(port);
             io.setPortSCBits(port, USBPORTSC_PR, true);
-            sleepManager.mdelay(100);
+            io.delay(100);
             io.setPortSCBits(port, USBPORTSC_PR, false);
-            sleepManager.mdelay(1);
+            io.delay(1);
             io.setPortSCBits(port, USBPORTSC_PE, true);
-            sleepManager.mdelay(10);
+            io.delay(10);
             io.setPortSCBits(port, 0xA, true);
-            sleepManager.mdelay(200);
+            io.delay(200);
         //} catch (InterruptedException ex) {
             // Ignore
         //}

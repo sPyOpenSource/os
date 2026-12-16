@@ -99,7 +99,8 @@ public interface UHCIConstants {
     /*
       * Legacy support PCI registers
       */
-    public static final int USBLEGSUP = 0xC0;
+    public static final int USBLEGSUP = 0xC0 >> 2; /* index of a 32-bit register */
+    public static final int USBLEGSUP_OFF = 0x8F00; /* no SMI, clears the trap status */
     public static final int USBLEGSUP_DEFAULT = 0x2000; /* only PIRQ enable set */
 
     /*

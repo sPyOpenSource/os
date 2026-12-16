@@ -90,6 +90,13 @@ public class UHCIControlRequest extends AbstractUSBControlRequest implements UHC
     }
 
 
+    @Override
+    public void resetTDs(UHCIPipe pipe) {
+        for (TransferDescriptor td = setupTD; td != null; td = td.getNextTD()) {
+            td.resetStatus();
+        }
+    }
+
     /**
      * Gets the first TD of this request.
      */

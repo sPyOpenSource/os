@@ -260,7 +260,11 @@ public class USBDevice implements Device, USBConstants {
         }
 
         final StringDescriptor descr = new StringDescriptor(256);
-        readDescriptor(USB_RECIP_DEVICE, USB_DT_STRING, strIndex, langID, -1, descr);
+        try {
+            readDescriptor(USB_RECIP_DEVICE, USB_DT_STRING, strIndex, langID, -1, descr);
+        } catch (USBException ex) {
+            return ""; // a device without a readable name works nevertheless
+        }
 
         // Put it in the cache
         //stringCache.put(cacheKey, cacheValue);
@@ -295,6 +299,7 @@ public class USBDevice implements Device, USBConstants {
                 final USBRequest req = defaultControlPipe.createRequest(
                     SetupPacket.createGetDescriptorPacket(reqType, descrType, index, langID, length), descr);
                 defaultControlPipe.syncSubmit(req, GET_TIMEOUT);
+                return;
             } catch (USBException ex) {
                 lastEx = ex;
             }

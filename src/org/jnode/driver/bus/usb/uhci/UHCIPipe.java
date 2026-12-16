@@ -232,13 +232,26 @@ public class UHCIPipe implements USBPipe, USBConstants {
     @Override
     public void syncSubmit(USBRequest request, int timeout) throws USBException {
         asyncSubmit(request);
-        request.waitUntilComplete(timeout);
+        pm.waitFor(request, timeout);
         if (!request.isCompleted()) {
+            abort((UHCIRequest) request);
             throw new USBException("Timeout on request");
         }
         final int status = request.getStatus();
         if ((status & USBREQ_ST_ERROR_MASK) != 0) {
             throw new USBException("USB error 0x" + NumberUtils.hex(status));
+        }
+    }
+
+    /**
+     * Take a request that did not complete from the controller, so the pipe can be used again.
+     */
+    private void abort(UHCIRequest request) {
+        if (activeRequest == request) {
+            activeRequest = null;
+            qh.remove(request);
+        } else {
+            queue.remove(request);
         }
     }
 
@@ -267,14 +280,18 @@ public class UHCIPipe implements USBPipe, USBConstants {
      */
     protected final synchronized void handleInterrupt() {
         if (this.open) {
+            UHCIRequest finished = null;
             final UHCIRequest req = this.activeRequest;
             if (req != null) {
                 handleInterrupt(req);
                 if (req.isCompleted()) {
                     qh.remove(req);
                     this.activeRequest = null;
+                    finished = req;
                     // If interrupt, then restart the interrupt
                     if (isInterruptPipe() && open) {
+                        firePipeEvent(req);
+                        finished = null;
                         try {
                             asyncSubmit(req);
                         } catch (USBException ex) {
@@ -294,6 +311,10 @@ public class UHCIPipe implements USBPipe, USBConstants {
                     //log.error("Unknown errr in activateRequest", ex);
                 }
             }
+            // Last, because a listener may submit the same request again
+            if (finished != null) {
+                firePipeEvent(finished);
+            }
         }
     }
 
@@ -305,17 +326,13 @@ public class UHCIPipe implements USBPipe, USBConstants {
     private final void activateRequest(UHCIRequest req)
         throws USBException {
         //System.out.println("  activateRequest: req=" + req);
-        TransferDescriptor td = req.getFirstTD();
-        if (td == null) {
+        if (req.getFirstTD() == null) {
             // It is a new request, create the TD's
             req.createTDs(this);
         } else {
             //System.out.println("recycle");
             // It is a recycled request, reset the TD's
-            while (td != null) {
-                td.resetStatus();
-                td = td.getNextTD();
-            }
+            req.resetTDs(this);
         }
         this.activeRequest = req;
         qh.add(req);
@@ -333,14 +350,37 @@ public class UHCIPipe implements USBPipe, USBConstants {
         TransferDescriptor td = request.getFirstTD();
         int actualLength = 0;
         while ((td != null) && (errorTD == null)) {
-            if (td.isAnyError()) {
+            if (td.isActive()) {
+                //log.debug("Found active TD");
+                return; // also after an error, as long as the controller tries again
+            } else if (td.isAnyError()) {
                 //log.debug("Found error TD");
                 errorTD = td;
-            } else if (td.isActive()) {
-                //log.debug("Found active TD");
-                return;
             } else {
-                td = td.getNextTD();
+                actualLength += td.getActualLength();
+                final TransferDescriptor next = td.getNextTD();
+                if ((next != null) && td.isShort()) {
+                    // The device has sent less than requested. The controller stops here.
+                    if (!isControlPipe()) {
+                        // The remaining TD's are not used, so the data toggle goes back
+                        for (TransferDescriptor t = next; t != null; t = t.getNextTD()) {
+                            endPoint.toggle();
+                        }
+                        break;
+                    }
+                    // Go on with the last TD, the status stage
+                    TransferDescriptor last = next;
+                    while (last.getNextTD() != null) {
+                        last = last.getNextTD();
+                    }
+                    if (last != next && last.isActive() && !qh.isElement(last)) {
+                        qh.setElement(last);
+                        return;
+                    }
+                    td = last;
+                } else {
+                    td = next;
+                }
             }
         }
         // Throw the corresponding exception in case of errors.
@@ -371,7 +411,6 @@ public class UHCIPipe implements USBPipe, USBConstants {
         usbReq.setStatus(status);
         usbReq.setActualLength(actualLength);
         usbReq.setCompleted(true);
-        firePipeEvent(request);
     }
 
     /**

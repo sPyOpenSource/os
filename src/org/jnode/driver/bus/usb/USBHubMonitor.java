@@ -130,10 +130,10 @@ public class USBHubMonitor implements USBConstants {
      * @param first
      */
     protected void checkStatus(boolean first) {
-        try {
-            final int ports = hub.getNumPorts();
-            for (int port = 0; port < ports; port++) {
-                if (first) {
+        final int ports = hub.getNumPorts();
+        for (int port = 0; port < ports; port++) {
+            try {
+                if (first && hub.isPortConnected(port)) {
                     hub.setPortEnabled(port, false);
                     sleep(100);
                     hub.resetPort(port);
@@ -142,9 +142,9 @@ public class USBHubMonitor implements USBConstants {
                 if (first || hub.isPortConnectionStatusChanged(port)) {
                     portConnectionStatusChanged(port);
                 }
+            } catch (USBException ex) {
+                System.out.println("USB port " + port + ": " + ex.getMessage());
             }
-        } catch (USBException ex) {
-            //log.error("Error in portConnectionStatusChanged", ex);
         }
     }
 
@@ -309,6 +309,14 @@ public class USBHubMonitor implements USBConstants {
         final int intfCount = confDescr.getNumInterfaces();
         int offset = confDescr.getLength();
         for (int i = 0; i < intfCount; i++) {
+            // Skip class specific descriptors and alternate settings of the interface before
+            while (dataP.getByte(offset + 1) != USB_DT_INTERFACE || dataP.getByte(offset + 3) != 0) {
+                final int length = dataP.getByte(offset);
+                offset += length;
+                if (length == 0 || offset + USB_DT_INTERFACE_SIZE > data.size()) {
+                    throw new USBException("Invalid configuration descriptor");
+                }
+            }
             final InterfaceDescriptor intfDescr = new InterfaceDescriptor(data, offset, USB_DT_INTERFACE_SIZE);
             intfDescr.loadStrings(dev);
             offset += intfDescr.getLength();
@@ -343,7 +351,7 @@ public class USBHubMonitor implements USBConstants {
      */
     private void sleep(int ms) {
         //try {
-            sleepManager.mdelay(ms);
+            api.delay(ms);
         //} catch (InterruptedException ex) {
             // Ignore
         //}
@@ -453,7 +461,8 @@ public class USBHubMonitor implements USBConstants {
             //while (!stop) {
                 try {
                     //try {
-                        sleepManager.mdelay(1000);
+                        // a device that has just been given to this controller needs some time
+                        api.delay(500);
                     //} catch (InterruptedException ex) {
                       //  stop = true;
                     //}

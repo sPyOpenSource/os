@@ -28,6 +28,7 @@ import org.jnode.driver.bus.usb.USBPacket;
 public class AbstractUSBDataRequest extends AbstractUSBRequest {
 
     private final USBPacket dataPacket;
+    private int transferLength;
 
     /**
      * Initialize this instance
@@ -36,6 +37,24 @@ public class AbstractUSBDataRequest extends AbstractUSBRequest {
      */
     public AbstractUSBDataRequest(USBPacket dataPacket) {
         this.dataPacket = dataPacket;
+        this.transferLength = (dataPacket != null) ? dataPacket.getSize() : 0;
+    }
+
+    /**
+     * Use only the first part of the data packet when this request is submitted the next time.
+     * Not allowed while the request is active.
+     *
+     * @param length in bytes, from 1 to the size of the data packet
+     */
+    public final void setTransferLength(int length) {
+        if (length < 1 || length > dataPacket.getSize()) {
+            throw new IllegalArgumentException("Invalid transfer length " + length);
+        }
+        this.transferLength = length;
+    }
+
+    public final int getTransferLength() {
+        return this.transferLength;
     }
 
     /**

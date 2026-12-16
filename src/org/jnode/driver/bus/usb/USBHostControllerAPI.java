@@ -54,4 +54,15 @@ public interface USBHostControllerAPI {
      */
     public USBHubAPI getRootHUB();
 
+    /**
+     * Has this controller stopped to deliver interrupts? Then whoever waits for a request without
+     * {@link USBPipe#syncSubmit} must call {@link #poll()} again and again.
+     */
+    public boolean needsPolling();
+
+    /**
+     * Do the work of the interrupt handler, if there is any. Must not be called by an interrupt handler.
+     */
+    public void poll();
+
 }

@@ -31,6 +31,7 @@ import org.jnode.driver.bus.usb.USBControlPipe;
 import org.jnode.driver.bus.usb.USBDevice;
 import org.jnode.driver.bus.usb.USBEndPoint;
 import org.jnode.driver.bus.usb.USBPipe;
+import org.jnode.driver.bus.usb.USBRequest;
 
 /**
  * List of open pipes.
@@ -51,11 +52,16 @@ public class UHCIPipeManager implements USBConstants {
      * The schedule
      */
     private final Schedule schedule;
+    /**
+     * The controller
+     */
+    private final UHCICore core;
 
     /**
      * Initialize this instance
      */
-    public UHCIPipeManager(MemoryManager rm, Schedule schedule) {
+    public UHCIPipeManager(MemoryManager rm, Schedule schedule, UHCICore core) {
+        this.core = core;
         this.rm = rm;
         this.schedule = schedule;
     }
@@ -107,6 +113,13 @@ public class UHCIPipeManager implements USBConstants {
             default:
                 throw new IllegalArgumentException("Unknown/implemented transfer type");
         }
+    }
+
+    /**
+     * Wait until a request is completed or the time is over.
+     */
+    final void waitFor(USBRequest request, int timeout) {
+        core.waitFor(request, timeout);
     }
 
     /**

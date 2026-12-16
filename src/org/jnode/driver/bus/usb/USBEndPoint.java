@@ -90,6 +90,16 @@ public class USBEndPoint extends AbstractDeviceItem {
     }
 
     /**
+     * Ends the halt condition of this endpoint. The device then starts with DATA0 again.
+     *
+     * @throws USBException
+     */
+    public final void clearHalt() throws USBException {
+        clearFeature(0);
+        dataToggle = true;
+    }
+
+    /**
      * Issue a GET_STATUS request to this endpoint.
      *
      * @return The status returned by the endpoint.

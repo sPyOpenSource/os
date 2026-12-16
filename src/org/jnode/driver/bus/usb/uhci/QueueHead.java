@@ -162,7 +162,7 @@ public class QueueHead extends AbstractTreeStructure {
      *
      * @param td
      */
-    private final boolean isElement(TransferDescriptor td) {
+    final boolean isElement(TransferDescriptor td) {
         final int cur = getInt(1);
         final int ptr = td.getDescriptorAddress() & 0xFFFFFFF0;
         return ((cur & 1) == 0) && ((cur & 0xFFFFFFF0) == ptr);

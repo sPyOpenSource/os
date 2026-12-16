@@ -34,4 +34,11 @@ public interface UHCIRequest extends USBRequest {
 
     public TransferDescriptor getFirstTD();
 
+    /**
+     * Prepare the existing TD's, so that this request can be submitted once more.
+     *
+     * @param pipe
+     */
+    public void resetTDs(UHCIPipe pipe);
+
 }
