@@ -29,6 +29,8 @@ import org.jnode.util.NumberUtils;
  * @author Ewout Prangsma (epr@users.sourceforge.net)
  */
 public class USBPacket implements USBConstants {
+    /** The kernel complains when it frees a smaller memory */
+    private static final int MIN_ALLOC = 8;
 
     private final Memory data;
     private final int size;
@@ -41,7 +43,7 @@ public class USBPacket implements USBConstants {
      */
     public USBPacket(int size) {
         MemoryManager rm = (MemoryManager)InitialNaming.getInitialNaming().lookup("MemoryManager");
-        this.data = rm.alloc(size);
+        this.data = rm.alloc(Math.max(size, MIN_ALLOC));
         this.size = size;
         this.offset = 0;
     }

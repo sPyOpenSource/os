@@ -29,7 +29,7 @@ public class DatagramSocket
     }
   
     public synchronized void close() {
-      // fd = null;
+        receiver.close();
     }
   
     public void receive(DatagramPacket p) throws IOException  {

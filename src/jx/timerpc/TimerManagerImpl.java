@@ -9,6 +9,7 @@ public class TimerManagerImpl implements TimerManager, Service {
     static final boolean debug = false;
     Naming naming;
     Clock clock;
+    IRQ irq;
 
     // a list of timer-objects; sorted via the expiration entry, next expiration first
     TimerEntry firsttimer;
@@ -22,6 +23,7 @@ public class TimerManagerImpl implements TimerManager, Service {
 	final Object dummy = new Object();
 	final CPUManager cpuManager = (CPUManager) naming.lookup("CPUManager");
 	clock = (Clock) naming.lookup("Clock");
+	irq = (IRQ) naming.lookup("IRQ");
 
 	unblockHandler = new TimerHandler() {
                 @Override
@@ -54,32 +56,24 @@ public class TimerManagerImpl implements TimerManager, Service {
 			// we do a quick hack to get also the timers removed which have a expires already passed
 			while (helptimer != null /*&& ticks <= helptimer.get_expires()*/) {
 			    if (helptimer.get_expires() /*==*/ <= ticks) {
-				// found an expired one
+				// found an expired one. Remove it before the call: meanwhile
+				// another thread can put a timer before it.
+				irq.disableAll();
+				helptimer = firsttimer; // can be a new one that expires earlier
+				firsttimer = helptimer.get_next();
+				if (firsttimer != null) firsttimer.set_previous(null);
+				int ival = helptimer.getInterval();
+				if (ival != -1) {
+				    // at least one tick, otherwise it is expired for ever
+				    helptimer.set_expires(helptimer.get_expires() + Math.max(ival, 1));
+				    addTimerEntry(helptimer);
+				}
+				irq.enableAll();
+
 				// call the method
 				if (debug) Debug.out.println("Calling Timer with expires=: " + helptimer.get_expires());
 				helptimer.docall();
-				helptimer = helptimer.get_next();
-
-				// remove the expired timer 
-				{
-				    TimerEntry helper;
-				    TimerEntry ret=null;
-				    if (debug) Debug.out.println("Entering removetimer...");
-				    if (firsttimer != null) {
-					ret = firsttimer;
-					helper = firsttimer.get_next();
-					if (helper != null)
-					    helper.set_previous(null);
-					firsttimer = helper;
-				    }
-				    if (debug) Debug.out.println("... removetimer finished");
-				    int ival;
-				    if ((ival = ret.getInterval()) != -1) {
-					ret.set_expires(ret.get_expires()+ival);
-					addTimerEntry(ret);
-				    } 
-				}
-
+				helptimer = firsttimer;
 			    }
 			    else
 				break;
@@ -114,7 +108,10 @@ public class TimerManagerImpl implements TimerManager, Service {
     public Timer addTimer(int expiresFromNow, int interval, TimerHandler handler, Object argument) {
 	TimerEntry timer = new TimerEntry(expiresFromNow+ticks, interval, this, handler, argument);
 	if (debug) Debug.out.println("Entering addtimer: "+(expiresFromNow+ticks));
-	return addTimerEntry(timer);
+	irq.disableAll(); // the thread of the timer manager changes the list too
+	addTimerEntry(timer);
+	irq.enableAll();
+	return timer;
     }
     public Timer addTimerEntry(TimerEntry timer) {
 	TimerEntry helper = firsttimer;

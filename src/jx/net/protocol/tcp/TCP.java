@@ -137,6 +137,15 @@ public class TCP implements IPConsumer, Runnable {
     }
 
 
+    /**
+     * The servers listen on the new address. Connections that exist keep the old one.
+     */
+    public void changeLocalAddress(IPAddress address) {
+	for (int i = 0; i < tcpServerSockets.length; i++) {
+	    if (tcpServerSockets[i] != null) tcpServerSockets[i].localIP = address;
+	}
+    }
+
     public void unregisterSocket(TCPSocket s) {
 	if (!tcpSockets.contains(s)) { Debug.out.println("TCP: connection not registered"); return;}
 	tcpSockets.removeElement(s);
