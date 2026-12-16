@@ -90,7 +90,7 @@ public class DatagramSocket
         net = (NetInit) InitialNaming.getInitialNaming().lookup("NIC");
         
 	receiver = net.getUDPReceiver(port, new Memory[] { 
-            net.getUDPBuffer(0), net.getUDPBuffer(0), net.getUDPBuffer(0), net.getUDPBuffer(0)
+            net.getUDPBuffer(), net.getUDPBuffer(), net.getUDPBuffer(), net.getUDPBuffer()
         }); 
     }
   

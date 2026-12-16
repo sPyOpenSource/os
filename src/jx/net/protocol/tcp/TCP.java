@@ -138,11 +138,17 @@ public class TCP implements IPConsumer, Runnable {
 
 
     /**
-     * The servers listen on the new address. Connections that exist keep the old one.
+     * The network has changed. The servers listen on the new address, and connections with another
+     * address end, because the peers can not reach it any more.
      */
     public void changeLocalAddress(IPAddress address) {
 	for (int i = 0; i < tcpServerSockets.length; i++) {
-	    if (tcpServerSockets[i] != null) tcpServerSockets[i].localIP = address;
+	    if (tcpServerSockets[i] != null) tcpServerSockets[i].changeLocalAddress(address);
+	}
+	Enumeration e = tcpSockets.elements();
+	while (e.hasMoreElements()) {
+	    TCPSocket s = (TCPSocket) e.nextElement();
+	    if (!s.localIP.equals(address)) s.setSocketState(TCPSocket.CLOSED);
 	}
     }
 

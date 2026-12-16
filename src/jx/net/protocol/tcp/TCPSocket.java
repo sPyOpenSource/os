@@ -267,6 +267,16 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
 	
     }	
 
+    /** For a server socket. Requests from before are dropped: nobody waits for the answers. */
+    void changeLocalAddress(IPAddress address) {
+	localIP = address;
+	IPData d;
+	while ((d = (IPData)listenQ.nonblockingUndockFirstElement()) != null) {
+	    if (MEMORYCYCLE) usableBufs.appendElement(d);
+	}
+	if (getSocketState() == SYN_RCVD) setSocketState(CLOSED);
+    }
+
     private Memory insertConnectionReq(IPData d){
 	if (listenQ.size() >= MAX_LISTENQ_LENGTH) {
 	    if (debug) Debug.out.println("listenQ full droping connection request");
@@ -489,8 +499,10 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
 	tcp.registerServerSocket(this);
 	
 	waitingThread = cpuManager.getCPUState();  // beware of race conditions!!
-	state.blockIfEqual(LISTEN);
-	state.blockIfEqual(SYN_RCVD);
+	TCPSocketState st;
+	while ((st = getSocketState()) == LISTEN || st == SYN_RCVD) {
+	    state.blockIfEqual(st); // can return early
+	}
 	waitingThread = null;
 
 	if (getSocketState() != ESTABLISHED)
@@ -693,9 +705,11 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
     private Memory syn_rcvd(IPData d) {
 	TCPFormat packet = new TCPFormat(d, localIP, remoteIP);
       
-	// Reset
-	if (packet.isRSTFlagSet() && packet.getAcknowledgmentNumber() == seq) {
-	    setSocketState(LISTEN);
+	// Reset. If the peer does not know the connection any more, it has our acknowledgment
+	// number as its sequence number (RFC 793, 3.4). CLOSED ends accept(), which is called again.
+	if (packet.isRSTFlagSet()) {
+	    if (packet.getSequenceNumber() == ack || packet.getAcknowledgmentNumber() == seq)
+		setSocketState(CLOSED);
 	}
 	// korrekter 3. Teil des Handshake
 	else if (packet.isACKFlagSet() && packet.getAcknowledgmentNumber() == seq) {
