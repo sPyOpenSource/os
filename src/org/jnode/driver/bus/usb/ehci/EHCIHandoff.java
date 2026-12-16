@@ -29,10 +29,14 @@ public final class EHCIHandoff {
     private static final int USBSTS = 1;
     private static final int USBINTR = 2;
     private static final int CONFIGFLAG = 16;
+    private static final int PORTSC = 17;
 
     private static final int USBCMD_RS = 0x1;
     private static final int USBCMD_HCRESET = 0x2;
     private static final int USBSTS_HALTED = 0x1000;
+    private static final int PORTSC_OWNER = 0x2000;
+    /** these bits are write-1-to-clear */
+    private static final int PORTSC_CHANGES = 0x2A;
 
     // legacy support capability in the PCI configuration space
     private static final int CAP_LEGACY = 0x01;
@@ -53,7 +57,37 @@ public final class EHCIHandoff {
      */
     private static final Vector mapped = new Vector();
 
-    private EHCIHandoff() {
+    /** The controllers that have given their ports away */
+    private static EHCIHandoff[] controllers = new EHCIHandoff[0];
+
+    private final DeviceMemory regs;
+    private final int firstPort;
+    private final int ports;
+
+    private EHCIHandoff(DeviceMemory regs, int firstPort, int ports) {
+        this.regs = regs;
+        this.firstPort = firstPort;
+        this.ports = ports;
+    }
+
+    /**
+     * Call this again and again, so that devices that are plugged in later go to the companions
+     * too. The CONFIGFLAG should be enough for that, but the EHCI controller of QEMU takes a port
+     * back when its device is unplugged.
+     */
+    public static void keepPortsWithCompanions() {
+        for (EHCIHandoff controller : controllers) {
+            controller.givePortsAway();
+        }
+    }
+
+    private void givePortsAway() {
+        for (int i = firstPort; i < firstPort + ports; i++) {
+            final int status = regs.get32(i);
+            if ((status & PORTSC_OWNER) == 0) {
+                regs.set32(i, (status & ~PORTSC_CHANGES) | PORTSC_OWNER);
+            }
+        }
     }
 
     /**
@@ -98,6 +132,12 @@ public final class EHCIHandoff {
         final boolean ok = (regs.get32(op + CONFIGFLAG) & 1) == 0;
         System.out.println("EHCI at 0x" + NumberUtils.hex(bar) + (ok ? ": ports given to " : ": ports NOT given to ")
             + companions + " UHCI controllers");
+        if (ok) {
+            final EHCIHandoff[] more = new EHCIHandoff[controllers.length + 1];
+            System.arraycopy(controllers, 0, more, 0, controllers.length);
+            more[controllers.length] = new EHCIHandoff(regs, op + PORTSC, regs.get32(HCSPARAMS) & 0xF);
+            controllers = more;
+        }
         return ok;
     }
 

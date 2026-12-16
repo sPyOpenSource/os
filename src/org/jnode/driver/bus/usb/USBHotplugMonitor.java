@@ -8,6 +8,8 @@ import jx.zero.Clock;
 import jx.zero.InitialNaming;
 import jx.zero.Naming;
 
+import org.jnode.driver.bus.usb.ehci.EHCIHandoff;
+
 /**
  * Looks for changes at the ports of all controllers, some times per second. A UHCI controller has no
  * interrupt for them.
@@ -67,6 +69,7 @@ public final class USBHotplugMonitor implements Runnable, TimerHandler {
         final int firstTick = timerManager.getCurrentTime();
         boolean timer = false;
         while (true) {
+            EHCIHandoff.keepPortsWithCompanions();
             for (USBHubMonitor monitor : monitors) {
                 monitor.pollPorts();
             }
