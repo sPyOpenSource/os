@@ -65,4 +65,11 @@ public interface USBHostControllerAPI {
      */
     public void poll();
 
+    /**
+     * Wait, without giving up the CPU.
+     *
+     * @param ms the time in milliseconds
+     */
+    public void delay(int ms);
+
 }
