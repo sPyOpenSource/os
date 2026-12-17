@@ -22,4 +22,17 @@ class DebugChannelImpl implements DebugChannel {
 	    write(b[i]);
 	}
     }
+    // The emulation keeps no boot log
+    @Override
+    public int getLogStart() {
+	return 0;
+    }
+    @Override
+    public int getLogEnd() {
+	return 0;
+    }
+    @Override
+    public int readLog(int pos, byte[] b, int off, int len) {
+	return 0;
+    }
 }
