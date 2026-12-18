@@ -45,6 +45,8 @@ public class Ether implements PacketsProducer, EtherProducer {
     private EtherConsumer myARPConsumer;
     private EtherConsumer myRARPConsumer;
     private boolean avoidSplitting = true;
+    /** Gets the frames from the device; the loopback gives it the frames for this host too */
+    private NonBlockingMemoryConsumer receiver;
 
     {
 	dispatch = new Dispatch(3);
@@ -385,7 +387,56 @@ public class Ether implements PacketsProducer, EtherProducer {
 		    }
             }
 	}
-	return new EtherNonBlockingMemoryConsumerImpl();
+	receiver = new EtherNonBlockingMemoryConsumerImpl();
+	return receiver;
+    }
+
+    /**
+     * The loopback: frames for this host's own address go to its own receive queue, as if the
+     * device had received them, and not to the network. The receive queue thread gives them to
+     * IP later, so the sender does not run the receiving side itself.
+     */
+    private Memory loopback(int id, Memory buf, int offset, int size) {
+	EtherFormat e = new EtherFormat(buf, offset);
+	e.insertDestAddress(ownHardwareAddress);
+	e.insertSourceAddress(ownHardwareAddress);
+	e.insertType(id);
+	if (receiver == null) {
+	    return buf; // no receive queue: the frame is lost, as on a network
+	}
+	// Like the device: the frame goes into the queue, an empty buffer comes back
+	return receiver.processMemory(buf, offset, size);
+    }
+
+    /** @return a consumer that gives packets to this host itself: see loopback() */
+    public PacketsConsumer1 getLoopbackTransmitter1(String name) {
+	final int id = dispatch.findID(name);
+	return new PacketsConsumer1() {
+                @Override
+		public Memory processMemory(Memory userbuf, int offset, int size) {
+		    offset -= EtherFormat.requiresSpace();
+		    return loopback(id, userbuf, offset, EtherFormat.requiresSpace() + size);
+		}
+                @Override
+		public int requiresSpace() {return EtherFormat.requiresSpace();}
+                @Override
+		public int getMTU() {return 1000;}
+	    };
+    }
+
+    /** @return a consumer that gives packets to this host itself: see loopback() */
+    public PacketsConsumer getLoopbackTransmitter(String name) {
+	final int id = dispatch.findID(name);
+	return new PacketsConsumer() {
+                @Override
+		public Memory processMemory(Memory buf) {
+		    return loopback(id, buf, 0, buf.size());
+		}
+                @Override
+		public int requiresSpace() {return EtherFormat.requiresSpace();}
+                @Override
+		public int getMTU() {return 1000;}
+	    };
     }
     
     public byte[] getBroadcastAddr() {
