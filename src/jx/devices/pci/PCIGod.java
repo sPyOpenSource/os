@@ -70,7 +70,7 @@ public class PCIGod implements PCIAccess, PCIHB, PCI, Service {
       if ((old & CONFIG_ENABLE_MASK) != 0) 
 	return false;
       
-      System.out.println("Success reading PCI configuration port");
+      ; // System.out.println("Success reading PCI configuration port");
       
       ports.outl_p(CONFIG_ADDRESS, ECD_MASK);
       ports.outb_p(CONFIG_ADDRESS + 3, (byte)0);
@@ -78,7 +78,7 @@ public class PCIGod implements PCIAccess, PCIHB, PCI, Service {
       ports.outl_p(CONFIG_ADDRESS, old);
       
       if (mode1res != 0) {
-	 System.out.println("now checking pci bus");
+	 ; // System.out.println("now checking pci bus");
 	 if (lookForDevices()) return true;
 	 System.out.println("found no devices on this pci bus");
       }
@@ -88,7 +88,7 @@ public class PCIGod implements PCIAccess, PCIHB, PCI, Service {
       ports.outl_p(CONFIG_ADDRESS, old);
       
       if ((mode1res & CONF1_ENABLE_MSK1) == CONF1_ENABLE_RES1) {
-	 System.out.println("now checking pci bus #2");
+	 ; // System.out.println("now checking pci bus #2");
 	 if (lookForDevices()) return true;
       }
       
@@ -149,7 +149,7 @@ public class PCIGod implements PCIAccess, PCIHB, PCI, Service {
       for(int i = 0; i < devices.size(); ++i){
 	PCIDevice dev = (PCIDevice)devices.elementAt(i);
         if(PCICodes.lookupClass(dev.getClassCode()).startsWith("USB")){
-            System.out.println("USB found");
+            ; // System.out.println("USB found");
             //new UHCICore(dev);
             //UHCIDriver driver = new UHCIDriver(dev, (SleepManager)IO.getMemory().getInitialNaming().lookup("SleepManager"));
             //USBHubMonitor monitor = new USBHubMonitor(dev, driver.getAPI(), (SleepManager)IO.getMemory().getInitialNaming().lookup("SleepManager"));

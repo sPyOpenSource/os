@@ -245,7 +245,7 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
 	if (!packet.areFlagsSet(TCPFormat.ACK)) seq++;
 
 	if (lowerLayer == null) {
-	    Debug.out.println("TCPSocket: lowerLayer is null, retrying getIPSender(remoteIP)");
+	    //Debug.out.println("TCPSocket: lowerLayer is null, retrying getIPSender(remoteIP)");
 	    try {
 		lowerLayer = tcp.getIPSender(remoteIP);
 	    } catch (UnknownAddressException e) {

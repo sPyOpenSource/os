@@ -34,13 +34,13 @@ public class BOOTPFormat extends Format {
 
     public BOOTPFormat(byte REQUEST, int transactionID, int secsElapsed, IPAddress clientIPAddress, EthernetAdress clientHwAddress, Memory buf) {
         super(buf);
-        Debug.out.println("request: " + REQUEST);
+        //Debug.out.println("request: " + REQUEST);
         insertHtype((byte)clientHwAddress.getType());
         insertHlen((byte)6);
         insertCiaddr(clientIPAddress.getAddress());
         insertHwaddr(clientHwAddress.get_Addr());
-        Debug.out.print("client address: ");
-	Dump.xdump(clientHwAddress.get_Addr(), 6);
+        //Debug.out.print("client address: ");
+	//Dump.xdump(clientHwAddress.get_Addr(), 6);
         insertXid(transactionID);
         insertOp(REQUEST);
     }

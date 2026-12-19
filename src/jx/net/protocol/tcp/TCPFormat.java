@@ -116,7 +116,7 @@ public class TCPFormat extends Format {
 	CPUManager cpuManager = (CPUManager) InitialNaming.getInitialNaming().lookup("CPUManager");
 	short sum = 0;
 	int len = length();
-        Debug.out.println("len: " + len);
+        //Debug.out.println("len: " + len);
 	// checksum algorithm of tcp segment
 	boolean flag = (len % 2 == 1);
 	
@@ -142,7 +142,7 @@ public class TCPFormat extends Format {
 	sum = addUShort(sum, buildShort( (byte) ((length() >> 8) & 0xff), (byte) (length() & 0xff)));
 
 	int checksum = (~sum) & 0xffff;
-	Debug.out.println("computeChecksum: checksum = " + Integer.toHexString(checksum) );
+	//Debug.out.println("computeChecksum: checksum = " + Integer.toHexString(checksum) );
 	return (short) checksum;
     }
 

@@ -45,7 +45,7 @@ public class HLRRobin implements HLScheduler_runnables, HLS_switchTo, HLS_portal
 
     @Override
     public void registered(){
-	Debug.out.println("HLRRobin registered called on CPU" + SMPcpuManager.getMyCPU());
+	; // Debug.out.println("HLRRobin registered called on CPU" + SMPcpuManager.getMyCPU());
 	MyCPU = SMPcpuManager.getMyCPU();
 
 	int timebase = HLschedulerSupport.getTimeBaseInMicros();

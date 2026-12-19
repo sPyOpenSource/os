@@ -131,7 +131,7 @@ public class UHCICore implements USBHostControllerAPI, UHCIConstants, FirstLevel
         if(IRQHandler.first(irqNr)){
             this.irq.installFirstLevelHandler(irqNr, new IRQHandler(irqNr));
             this.irq.enableIRQ(irqNr);
-            System.out.println("Using IRQ " + irqNr);
+            ; // System.out.println("Using IRQ " + irqNr);
         }
         // The BIOS may leave a controller without a device turned off
         device.setCommand((short)(device.getCommand() | PCI_COMMAND_IO | PCI_COMMAND_MASTER));

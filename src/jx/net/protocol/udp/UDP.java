@@ -92,10 +92,10 @@ public class UDP implements IPConsumer {
 	MemoryConsumer consumer;
 	UDPConsumer udpConsumer;
 	checkPort(port);
-        Debug.out.println(port);
+        //Debug.out.println(port);
 	if ((udpConsumer = udpConsumerList[port]) != null) {
 	    int space = udp.length();
-	    Debug.out.println("UDPDATALEN: ");// + (buf.size()-space));
+	    //Debug.out.println("UDPDATALEN: ");// + (buf.size()-space));
 	    Memory data = buf.getMemory().getSubRange(space, buf.getMemory().size() - space);
 	    UDPData u = new UDPDataImpl();
 	    u.setMemory(data);
@@ -131,7 +131,7 @@ public class UDP implements IPConsumer {
 	    Debug.out.println("port " + port + " already used");
 	    return false;
 	}
-        Debug.out.println("reg: " + port);
+        //Debug.out.println("reg: " + port);
 	udpConsumerList[port] = consumer;
 	return true;
     }

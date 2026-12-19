@@ -88,7 +88,7 @@ public class TimerManagerImpl implements TimerManager, Service {
 	if (timerEmulation == null) {
 	    RTC rtc = new RTCImpl(naming);
 	    rtc.installIntervallTimer(atomic, cpuState, RTC.HZ_4);
-	    Debug.out.println("TimerManager: Installed RTC timer");
+	    ; // Debug.out.println("TimerManager: Installed RTC timer");
 	} else {
 	    timerEmulation.installIntervallTimer(atomic, cpuState, 0, 250000);
 	    Debug.out.println("TimerManager: Use emulated timer");

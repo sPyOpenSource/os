@@ -82,7 +82,7 @@ public class Ether implements PacketsProducer, EtherProducer {
         switch (name) {
             case "IP":
                 myIPConsumer = consumer;
-                Debug.out.println("Ether: Registered IP consumer");
+                ; // Debug.out.println("Ether: Registered IP consumer");
                 break;
             case "ARP":
                 myARPConsumer = consumer;

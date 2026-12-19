@@ -254,12 +254,14 @@ public class TCP implements IPConsumer, Runnable {
 	    }
 
 	    /* Package invalid, return RST Appropriate method is still missing */
-	    Debug.out.println("SYN: " + tcpPacket.isSYNFlagSet());
-	    Debug.out.println("Port: " + tcpDestinationPort + " Socket: " + tcpServerSockets[tcpDestinationPort]);
-	    if  (tcpServerSockets[tcpDestinationPort] != null) 
-		Debug.out.println("IP " + destinationIP + "localIP of Socket: " + tcpServerSockets[tcpDestinationPort].localIP);
-	    
-	    Debug.out.println("TCP: unknown packet");
+	    // Usually a late packet of a connection that is closed already
+	    if (debug) {
+		Debug.out.println("SYN: " + tcpPacket.isSYNFlagSet());
+		Debug.out.println("Port: " + tcpDestinationPort + " Socket: " + tcpServerSockets[tcpDestinationPort]);
+		if  (tcpServerSockets[tcpDestinationPort] != null) 
+		    Debug.out.println("IP " + destinationIP + "localIP of Socket: " + tcpServerSockets[tcpDestinationPort].localIP);
+		Debug.out.println("TCP: unknown packet");
+	    }
 	    return data;
     }
 }

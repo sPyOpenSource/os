@@ -266,7 +266,7 @@ public class USBHubMonitor implements USBConstants {
         }
 
         // Create the new device
-        System.out.println("Creating USBDevice: " + speed);
+        ; // System.out.println("Creating USBDevice: " + speed);
         if (hub == null) {
             throw new USBException("hub is null in portConnectionStatusChanged");
         }
@@ -279,17 +279,17 @@ public class USBHubMonitor implements USBConstants {
         if (pipe == null) {
             throw new USBException("defaultControlPipe is null for device at port " + port);
         }
-        System.out.println("  opening control pipe");
+        ; // System.out.println("  opening control pipe");
         pipe.open();
 
         // Now set the address
-        System.out.println("  allocating device ID");
+        ; // System.out.println("  allocating device ID");
         final int devId = dev.getUSBBus().allocDeviceID();
         try {
             // Set the device address
-            System.out.println("  setting address " + devId);
+            ; // System.out.println("  setting address " + devId);
             dev.setAddress(devId);
-            System.out.println("Now using address 0x" + NumberUtils.hex(devId, 2));
+            ; // System.out.println("Now using address 0x" + NumberUtils.hex(devId, 2));
             sleep(100); // Let the address settle
             //log.debug("After sleep");
 
@@ -308,9 +308,9 @@ public class USBHubMonitor implements USBConstants {
 
             // Get all configurations.
             final int confCount = devDescr.getNumConfigurations();
-            System.out.println("  confCount=" + confCount);
+            ; // System.out.println("  confCount=" + confCount);
             for (int i = 0; i < confCount; i++) {
-                System.out.println("  reading configuration " + i);
+                ; // System.out.println("  reading configuration " + i);
                 final USBConfiguration conf = getConfiguration(dev, i);
                 if (conf == null) {
                     throw new USBException("getConfiguration returned null for conf " + i);
@@ -327,7 +327,7 @@ public class USBHubMonitor implements USBConstants {
 
             // Load the strings of the device descriptor
             devDescr.loadStrings(dev);
-            System.out.println("Got descriptor " + devDescr);
+            ; // System.out.println("Got descriptor " + devDescr);
 
             // Register the device with the HUB
             //log.debug("hub.setDevice");

@@ -55,7 +55,7 @@ public class LLRRobin implements LowLevelScheduler {
     @Override
     public void registered(int irq_nr){
 	if (debug)
-	    Debug.out.println("LLRRobin init called");
+	    ; // Debug.out.println("LLRRobin init called");
 	MyCPU = SMPcpuManager.getMyCPU();
 
 	irq.installFirstLevelHandler(irq_nr, this);
@@ -101,7 +101,7 @@ public class LLRRobin implements LowLevelScheduler {
     @Override
     public void registerDomain(Domain domain) {
 	  if (debug)
-	      Debug.out.println("LLRRobin registerDomain called");
+	      ; // Debug.out.println("LLRRobin registerDomain called");
 	  //cpuManager.dump("ROBIN", domain);
 	  DomainContainer newDom;
 	  
@@ -279,7 +279,7 @@ public class LLRRobin implements LowLevelScheduler {
 	  if (c == null) {
 	       ContainerPoolSize++;
 	       if (debug)
-		   Debug.out.println("LLRRobin: ContainerPool empty, new size: " + ContainerPoolSize);
+		   ; // Debug.out.println("LLRRobin: ContainerPool empty, new size: " + ContainerPoolSize);
 	      return new DomainContainer(dom);
 	  }
 	  ContainerPool=ContainerPool.next;

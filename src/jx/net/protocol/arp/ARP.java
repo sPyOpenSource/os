@@ -130,7 +130,7 @@ public void clearCache() {
     }
 
     public void sendQuery(byte[] ipAddress) {
-	/*if (verbose)*/ Debug.out.println("   send arp query...");
+	///*if (verbose)*/ Debug.out.println("   send arp query...");
 	
 	Memory userbuf = memoryManager.alloc(1514);
 	//Memory buf = userbuf.getSubRange(14, ARPFormat.requiresSpace());
@@ -163,7 +163,7 @@ public void clearCache() {
 	    a.dump();
 	}
 	if (ownProtocolAddress == null) {
-	    Debug.out.println("ARP: I don't know who I am");
+	    //Debug.out.println("ARP: I don't know who I am");
 	    //cpuManager.dump("ARPRET", buf);
 	    return buf.getMemory(); // can not respond to ARP because I don't know who I am
 	}
@@ -218,7 +218,7 @@ public void clearCache() {
 	if (debugPacketNotice) Debug.out.println("ARP.receive: "+buf.size());
 	if (dumpAll) Debug.out.println("ARP packet received.");
 	if (ownProtocolAddress == null) {
-	    Debug.out.println("ARP: I don't know who I am");
+	    //Debug.out.println("ARP: I don't know who I am");
 	    //cpuManager.dump("ARPRET", buf);
 	    return buf; // can not respond to ARP because I don't know who I am
 	}
