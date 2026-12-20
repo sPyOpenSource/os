@@ -62,6 +62,7 @@ public class System {
 		}
 	    }
 	} else {
+	    if (copy64(src, srcOffset, dst, dstOffset, count)) return;
 	    if( src == dst && dstOffset > srcOffset ){
 		if (src instanceof byte[] && dst instanceof byte[]) {
 		    byte []s = (byte[])src;
@@ -128,6 +129,32 @@ public class System {
 		}
 	    }
 	}
+    }
+
+    /**
+     * Copies long[] and double[], which are no Object[]; backwards when the
+     * target overlaps the end of the source.
+     * @return false if the arrays are of another type
+     */
+    private static boolean copy64(Object src, int srcOffset, Object dst, int dstOffset, int count) {
+	boolean backwards = src == dst && dstOffset > srcOffset;
+	if (src instanceof long[] && dst instanceof long[]) {
+	    long []s = (long[])src;
+	    long []d = (long[])dst;
+	    checkCopyRange(srcOffset, s.length, dstOffset, d.length, count);
+	    if (backwards) for (int i = count - 1; i >= 0; i--) d[dstOffset + i] = s[srcOffset + i];
+	    else for (int i = 0; i < count; i++) d[dstOffset + i] = s[srcOffset + i];
+	    return true;
+	}
+	if (src instanceof double[] && dst instanceof double[]) {
+	    double []s = (double[])src;
+	    double []d = (double[])dst;
+	    checkCopyRange(srcOffset, s.length, dstOffset, d.length, count);
+	    if (backwards) for (int i = count - 1; i >= 0; i--) d[dstOffset + i] = s[srcOffset + i];
+	    else for (int i = 0; i < count; i++) d[dstOffset + i] = s[srcOffset + i];
+	    return true;
+	}
+	return false;
     }
 
     /** Check before the first element is written. No sum of offset and count: it could overflow. */
