@@ -29,7 +29,7 @@ final class EHCIControlRequest extends AbstractUSBControlRequest implements EHCI
         }
         final int dataTDs = (length + QTD.MAX_LENGTH - 1) / QTD.MAX_LENGTH;
         count = dataTDs + 2;
-        tds = EHCIPipe.ensure(tds, count, pipe);
+        tds = pipe.qtds(count);
         final QTD status = tds[count - 1];
 
         // Status stage: the other direction, or IN without data; always DATA1

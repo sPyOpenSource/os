@@ -31,7 +31,7 @@ final class EHCIDataRequest extends AbstractUSBDataRequest implements EHCIReques
         }
         final int length = getTransferLength();
         count = (length == 0) ? 1 : (length + QTD.MAX_LENGTH - 1) / QTD.MAX_LENGTH;
-        tds = EHCIPipe.ensure(tds, count, pipe);
+        tds = pipe.qtds(count);
         final int pid = ep.getDescriptor().isDirIn() ? QTD.PID_IN : QTD.PID_OUT;
         boolean data1 = !ep.getDataToggle();
         int offset = 0;

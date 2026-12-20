@@ -117,6 +117,7 @@ public class USBHubMonitor implements USBConstants {
     private final USBDevice parentDevice;
     /** The monitors of the hubs at the ports of this hub */
     private USBHubMonitor[] hubMonitors;
+    private int pollCount;
     /**
      * Registered device attach listeners
      */
@@ -194,6 +195,10 @@ public class USBHubMonitor implements USBConstants {
     public void pollPorts() {
         if (thread == null || !scan) {
             return; // the ports were not scanned at the start either
+        }
+        if (parentDevice != null && (++pollCount & 3) != 0) {
+            // The ports of a hub cost USB transfers: once a second is enough
+            return;
         }
         final int ports = hub.getNumPorts();
         for (int port = 0; port < ports; port++) {
@@ -412,7 +417,11 @@ public class USBHubMonitor implements USBConstants {
         dev.readDescriptor(USB_RECIP_DEVICE, USB_DT_CONFIG, confNum, 0, USB_DT_CONFIG_SIZE, initDescr);
         MemoryManager rm = (MemoryManager)InitialNaming.getInitialNaming().lookup("MemoryManager");
         // Now get the full configuration data
-        final Memory data = rm.alloc(initDescr.getTotalLength());
+        final int totalLength = initDescr.getTotalLength() & 0xFFFF;
+        if (totalLength < USB_DT_CONFIG_SIZE) {
+            throw new USBException("Invalid configuration descriptor (length " + totalLength + ")");
+        }
+        final Memory data = rm.alloc(totalLength);
         final USBPacket dataP = new USBPacket(data);
         dev.readDescriptor(USB_RECIP_DEVICE, USB_DT_CONFIG, confNum, 0, data.size(), dataP);
 

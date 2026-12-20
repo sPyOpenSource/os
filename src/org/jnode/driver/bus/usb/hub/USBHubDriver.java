@@ -20,6 +20,9 @@
 
 package org.jnode.driver.bus.usb.hub;
 
+import jx.zero.Clock;
+import jx.zero.InitialNaming;
+
 import org.jnode.driver.bus.usb.SetupPacket;
 import org.jnode.driver.bus.usb.USBBus;
 import org.jnode.driver.bus.usb.USBControlPipe;
@@ -47,6 +50,14 @@ public class USBHubDriver implements USBHubAPI, USBHubConstants {
     private final int nrPorts;
     private final USBDevice[] devices;
     private final PortStatus statusData = new PortStatus();
+    /** GET_STATUS for each port, made once: every new request costs memory objects */
+    private final USBRequest[] statusRequests;
+    /** The port whose status is in statusData, -1 if none; until the next change of a port */
+    private int statusPort = -1;
+    private final Clock clock;
+    private int statusTime;
+    /** The status of a port is good for so long: the monitor asks twice in a row */
+    private static final int STATUS_VALID = 20;
 
     /**
      * Read the hub descriptor and power the ports.
@@ -61,6 +72,8 @@ public class USBHubDriver implements USBHubAPI, USBHubConstants {
         dev.readDescriptor(USB_RT_HUB, USB_DT_HUB, 0, 0, -1, descr);
         this.nrPorts = descr.getNumPorts();
         this.devices = new USBDevice[nrPorts];
+        this.statusRequests = new USBRequest[nrPorts];
+        this.clock = (Clock) InitialNaming.getInitialNaming().lookup("Clock");
         powerOn();
     }
 
@@ -173,10 +186,12 @@ public class USBHubDriver implements USBHubAPI, USBHubConstants {
     }
 
     private void clearPortFeature(int port, int featureSelector) throws USBException {
+        statusPort = -1;
         dev.clearFeature(USB_RT_PORT, port + 1, featureSelector);
     }
 
     private void setPortFeature(int port, int featureSelector) throws USBException {
+        statusPort = -1;
         dev.setFeature(USB_RT_PORT, port + 1, featureSelector);
     }
 
@@ -190,9 +205,20 @@ public class USBHubDriver implements USBHubAPI, USBHubConstants {
 
     private void readPortStatus(int port, PortStatus data) throws USBException {
         testPort(port);
+        final int now = clock.getTimeInMillis();
+        if (port == statusPort && now - statusTime < STATUS_VALID) {
+            return;
+        }
+        statusPort = -1;
         final USBControlPipe pipe = dev.getDefaultControlPipe();
-        final USBRequest req =
-            pipe.createRequest(new SetupPacket(USB_DIR_IN | USB_RT_PORT, USB_REQ_GET_STATUS, 0, port + 1, 4), data);
+        USBRequest req = statusRequests[port];
+        if (req == null) {
+            req = pipe.createRequest(new SetupPacket(USB_DIR_IN | USB_RT_PORT, USB_REQ_GET_STATUS, 0, port + 1, 4),
+                statusData);
+            statusRequests[port] = req;
+        }
         pipe.syncSubmit(req, GET_TIMEOUT);
+        statusPort = port;
+        statusTime = now;
     }
 }

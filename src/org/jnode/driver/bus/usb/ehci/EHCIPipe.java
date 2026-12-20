@@ -45,6 +45,11 @@ class EHCIPipe implements USBPipe, USBConstants {
     private final Vector listeners = new Vector();
     private EHCIRequest activeRequest;
     private boolean open;
+    /**
+     * The qTDs of the pipe, for one request after the other: the kernel gives every memory
+     * object a block of 1 KB, and only some thousand of them, so they are not made per request
+     */
+    private QTD[] pool = new QTD[0];
 
     EHCIPipe(EHCICore core, MemoryManager rm, USBDevice device, USBEndPoint ep, int transferType) {
         this.core = core;
@@ -69,6 +74,12 @@ class EHCIPipe implements USBPipe, USBConstants {
             more[i] = new QTD(pipe.rm);
         }
         return more;
+    }
+
+    /** The qTDs for the request that is going to run */
+    final QTD[] qtds(int count) {
+        pool = ensure(pool, count, this);
+        return pool;
     }
 
     final QTD stopTD() {
