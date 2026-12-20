@@ -45,8 +45,8 @@ public class USBHubDeviceToDriverMapper implements USBConstants {
             return null;
         }
 
-        // We found an USB HUB
-        return new USBHubDriver();
+        // We found an USB HUB. USBHubMonitor starts the driver, with the controller of the bus.
+        return null;
     }
 
 

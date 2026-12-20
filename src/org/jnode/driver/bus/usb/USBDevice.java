@@ -70,6 +70,12 @@ public class USBDevice implements Device, USBConstants {
      */
     private final USBControlPipe defaultControlPipe;
     private final USBBus bus;
+    /** The hub this device is plugged into; for a root port the root hub of the controller */
+    private USBHubAPI parentHub;
+    /** The hub device this device is plugged into; null at a root port */
+    private USBDevice parentDevice;
+    /** The port of the parent hub, from 0 */
+    private int parentPort;
     
     /**
      * Initialize this device. The USB device id is not set yet. The speed is set to the given
@@ -396,7 +402,7 @@ public class USBDevice implements Device, USBConstants {
      * must be enumerated again.
      */
     public final boolean isConnected() {
-        final USBHubAPI hub = bus.getHcApi().getRootHUB();
+        final USBHubAPI hub = (parentHub != null) ? parentHub : bus.getHcApi().getRootHUB();
         try {
             for (int port = 0; port < hub.getNumPorts(); port++) {
                 if (hub.getDevice(port) == this) {
@@ -416,6 +422,30 @@ public class USBDevice implements Device, USBConstants {
      */
     public final USBControlPipe getDefaultControlPipe() {
         return this.defaultControlPipe;
+    }
+
+    /**
+     * Where the device is plugged in. Before the pipes are opened: an EHCI controller needs the
+     * nearest high-speed hub for the split transactions of a full- or low-speed device.
+     *
+     * @param hub the hub, the root hub for a root port
+     * @param hubDevice the hub device, null for a root port
+     * @param port the port of the hub, from 0
+     */
+    public final void setParent(USBHubAPI hub, USBDevice hubDevice, int port) {
+        this.parentHub = hub;
+        this.parentDevice = hubDevice;
+        this.parentPort = port;
+    }
+
+    /** @return the hub device this device is plugged into, null at a root port */
+    public final USBDevice getParentDevice() {
+        return parentDevice;
+    }
+
+    /** @return the port of the parent hub, from 0 */
+    public final int getParentPort() {
+        return parentPort;
     }
 
     @Override

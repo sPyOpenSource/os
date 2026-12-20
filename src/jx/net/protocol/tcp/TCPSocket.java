@@ -809,13 +809,13 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
 		return ret;
 		
 	    } else if (packet.getSequenceNumber() < ack) {
-		Debug.out.println("****Established, resent data -> verwerfen");
+		if (debug) Debug.out.println("****Established, resent data -> verwerfen");
 		if (debug) Debug.out.println("                  ist:"+packet.getSequenceNumber());
 		if (debug) Debug.out.println("                 soll:"+ack);
 		sendHeaderOnlyPacket(TCPFormat.ACK);
 		return d.getMemory();
 	    } else /*if (packet.getSequenceNumber() > ack) */ {
-		Debug.out.println("****Established, out-of-order -> verwerfen");
+		if (debug) Debug.out.println("****Established, out-of-order -> verwerfen");
 		if (debug) Debug.out.println("                  ist:"+packet.getSequenceNumber());
 		if (debug) Debug.out.println("                 soll:"+ack);
 		return d.getMemory();

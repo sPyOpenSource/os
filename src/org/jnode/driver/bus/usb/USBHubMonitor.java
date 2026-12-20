@@ -25,6 +25,7 @@ import jx.zero.InitialNaming;
 import jx.zero.Memory;
 import jx.zero.MemoryManager;
 import jx.zero.timer.SleepManager;
+import org.jnode.driver.bus.usb.hub.USBHubDriver;
 import org.jnode.driver.bus.usb.uhci.UHCICore;
 //import org.jnode.driver.DeviceAlreadyRegisteredException;
 //import org.jnode.driver.DeviceManager;
@@ -108,7 +109,15 @@ public class USBHubMonitor implements USBConstants {
      */
     private USBHubMonitorThread thread;
     SleepManager sleepManager;
-    private final UHCICore api;
+    /** The controller of the bus */
+    private final USBHostControllerAPI api;
+    /** Does this monitor look at its ports? Not the UHCI controllers that are not at I/O ports */
+    private final boolean scan;
+    /** The hub device, null for the root hub of a controller */
+    private final USBDevice parentDevice;
+    /** The monitors of the hubs at the ports of this hub */
+    private USBHubMonitor[] hubMonitors;
+    private int pollCount;
     /**
      * Registered device attach listeners
      */
@@ -132,8 +141,28 @@ public class USBHubMonitor implements USBConstants {
             throw new IllegalArgumentException("USBHostControllerAPI is null");
         }
         this.hub = hub.getRootHUB();
-        api = (UHCICore)hub;
+        this.api = hub;
+        this.scan = !(hub instanceof UHCICore) || ((UHCICore) hub).getVersion() == 1;
+        this.parentDevice = null;
+        this.hubMonitors = new USBHubMonitor[this.hub.getNumPorts()];
         //this.dm = hubDevice.getManager();
+    }
+
+    /**
+     * The monitor of a hub device.
+     *
+     * @param hub the hub
+     * @param hc the controller of the bus
+     * @param hubDevice the hub device
+     */
+    public USBHubMonitor(USBHubAPI hub, USBHostControllerAPI hc, SleepManager sleepManager, USBDevice hubDevice) {
+        this.sleepManager = sleepManager;
+        this.hubDevice = null;
+        this.hub = hub;
+        this.api = hc;
+        this.scan = true;
+        this.parentDevice = hubDevice;
+        this.hubMonitors = new USBHubMonitor[hub.getNumPorts()];
     }
 
     /**
@@ -164,8 +193,12 @@ public class USBHubMonitor implements USBConstants {
      * and again after {@link #startMonitor()}, always in the same thread.
      */
     public void pollPorts() {
-        if (thread == null || api.getVersion() != 1) {
+        if (thread == null || !scan) {
             return; // the ports were not scanned at the start either
+        }
+        if (parentDevice != null && (++pollCount & 3) != 0) {
+            // The ports of a hub cost USB transfers: once a second is enough
+            return;
         }
         final int ports = hub.getNumPorts();
         for (int port = 0; port < ports; port++) {
@@ -207,6 +240,13 @@ public class USBHubMonitor implements USBConstants {
         }
         System.out.println("USB device removed: " + dev.getDescriptor());
         hub.unsetDevice(port);
+        final USBHubMonitor child = hubMonitors[port];
+        if (child != null) {
+            // First the devices at the ports of the hub
+            hubMonitors[port] = null;
+            USBHotplugMonitor.unregister(child);
+            child.detachAll();
+        }
         final USBDeviceAttachListener[] listeners = attachListeners;
         for (USBDeviceAttachListener listener : listeners) {
             try {
@@ -250,6 +290,10 @@ public class USBHubMonitor implements USBConstants {
         sleep(100);
         // Reset the port
         hub.resetPort(port);
+        if (!hub.isPortConnected(port)) {
+            // Gone, or given to a companion controller (a full- or low-speed device at EHCI)
+            return;
+        }
         // Wait a while for reset to stabilize
         sleep(100);
 
@@ -275,6 +319,7 @@ public class USBHubMonitor implements USBConstants {
             throw new USBException("USBBus is null for port " + port);
         }
         final USBDevice dev = new USBDevice(bus, speed);
+        dev.setParent(hub, parentDevice, port);
         final USBControlPipe pipe = dev.getDefaultControlPipe();
         if (pipe == null) {
             throw new USBException("defaultControlPipe is null for device at port " + port);
@@ -334,6 +379,9 @@ public class USBHubMonitor implements USBConstants {
             hub.setDevice(dev, port);
             // Notify device attach listeners (e.g. mass storage drivers)
             fireDeviceAttached(dev);
+            if (devDescr.getDeviceClass() == USB_CLASS_HUB) {
+                startHub(dev, port);
+            }
             // Register the device with the device manager
             //log.debug("dm.register");
             //dm.register(dev);
@@ -369,7 +417,11 @@ public class USBHubMonitor implements USBConstants {
         dev.readDescriptor(USB_RECIP_DEVICE, USB_DT_CONFIG, confNum, 0, USB_DT_CONFIG_SIZE, initDescr);
         MemoryManager rm = (MemoryManager)InitialNaming.getInitialNaming().lookup("MemoryManager");
         // Now get the full configuration data
-        final Memory data = rm.alloc(initDescr.getTotalLength());
+        final int totalLength = initDescr.getTotalLength() & 0xFFFF;
+        if (totalLength < USB_DT_CONFIG_SIZE) {
+            throw new USBException("Invalid configuration descriptor (length " + totalLength + ")");
+        }
+        final Memory data = rm.alloc(totalLength);
         final USBPacket dataP = new USBPacket(data);
         dev.readDescriptor(USB_RECIP_DEVICE, USB_DT_CONFIG, confNum, 0, data.size(), dataP);
 
@@ -438,6 +490,33 @@ public class USBHubMonitor implements USBConstants {
      *
      * @param listener the listener to add
      */
+    /** A hub has been plugged in: look at its ports, now and from now on */
+    private void startHub(USBDevice dev, int port) {
+        try {
+            final USBHubDriver driver = new USBHubDriver(dev, api);
+            final USBHubMonitor child = new USBHubMonitor(driver, api, sleepManager, dev);
+            final USBDeviceAttachListener[] listeners = attachListeners;
+            for (USBDeviceAttachListener listener : listeners) {
+                child.addAttachListener(listener);
+            }
+            System.out.println("USB hub with " + driver.getNumPorts() + " ports"
+                + (dev.isHighSpeed() ? " (USB 2.0)" : ""));
+            hubMonitors[port] = child;
+            child.startMonitor();
+            USBHotplugMonitor.register(child);
+        } catch (Throwable t) {
+            System.out.println("USB hub not started: " + t.getMessage());
+        }
+    }
+
+    /** The hub is gone: so are the devices at its ports */
+    void detachAll() {
+        thread = null;
+        for (int port = 0; port < hub.getNumPorts(); port++) {
+            detach(port);
+        }
+    }
+
     public synchronized void addAttachListener(USBDeviceAttachListener listener) {
         final USBDeviceAttachListener[] old = attachListeners;
         final USBDeviceAttachListener[] nw = new USBDeviceAttachListener[old.length + 1];
@@ -491,7 +570,7 @@ public class USBHubMonitor implements USBConstants {
             thread = new USBHubMonitorThread("HubMonitor-"/* + hubDevice.getId()*/);
             //thread.start();
         }
-        if(api.getVersion() == 1)
+        if (scan)
             thread.run();
     }
 
