@@ -141,7 +141,7 @@ public final class EHCIHandoff {
         return ok;
     }
 
-    private static void takeFromBIOS(PCIDevice dev, int offset, SleepManager sleepManager) {
+    static void takeFromBIOS(PCIDevice dev, int offset, SleepManager sleepManager) {
         for (int i = 0; i < 16 && offset >= 0x40; i++) {
             final int reg = offset >> 2;
             int cap = dev.readConfig(reg);

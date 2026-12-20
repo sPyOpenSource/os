@@ -26,6 +26,8 @@ public final class USBHotplugMonitor implements Runnable, TimerHandler {
     private final Clock clock;
     private final AtomicVariable wakeup;
     private USBHubMonitor[] monitors = new USBHubMonitor[0];
+    /** The monitor of the system, for the monitors of hubs that are plugged in later */
+    private static USBHotplugMonitor current;
 
     /**
      * @param timerManager
@@ -38,6 +40,36 @@ public final class USBHotplugMonitor implements Runnable, TimerHandler {
         this.wakeup = cpuManager.getAtomicVariable();
         this.wakeup.set(SIGNAL);
         this.wakeup.activateListMode();
+        current = this;
+    }
+
+    /** Add the monitor of a hub that has been plugged in */
+    public static void register(USBHubMonitor monitor) {
+        final USBHotplugMonitor hotplug = current;
+        if (hotplug != null) {
+            hotplug.add(monitor);
+        }
+    }
+
+    /** Remove the monitor of a hub that is gone */
+    public static void unregister(USBHubMonitor monitor) {
+        final USBHotplugMonitor hotplug = current;
+        if (hotplug != null) {
+            hotplug.remove(monitor);
+        }
+    }
+
+    public void remove(USBHubMonitor monitor) {
+        final USBHubMonitor[] old = monitors;
+        for (int i = 0; i < old.length; i++) {
+            if (old[i] == monitor) {
+                final USBHubMonitor[] less = new USBHubMonitor[old.length - 1];
+                System.arraycopy(old, 0, less, 0, i);
+                System.arraycopy(old, i + 1, less, i, old.length - i - 1);
+                monitors = less;
+                return;
+            }
+        }
     }
 
     /**
