@@ -14,6 +14,7 @@ public class TCPInputStream extends InputStream {
     private TCPSocket tcpSocket;
     private byte[] buffer;
     private int buf_pos;
+    private boolean ended;
     
     public TCPInputStream(TCPSocket tcpSocket) {
 	this.tcpSocket = tcpSocket;
@@ -30,8 +31,13 @@ public class TCPInputStream extends InputStream {
      */ 
 
     public int read() throws IOException {
-	if ((buf_pos < 0) || (buf_pos >= buffer.length)) {
-	    buffer =  tcpSocket.readFromInputBuffer();
+	while ((buf_pos < 0) || (buf_pos >= buffer.length)) {
+	    byte[] next = ended ? null : tcpSocket.readFromInputBuffer();
+	    if (next == null) {
+		ended = true;
+		return -1;
+	    }
+	    buffer = next;
 	    buf_pos = 0;
 	}
 	return buffer[buf_pos++]&0x000000ff;

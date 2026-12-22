@@ -117,7 +117,11 @@ public class Socket {
 	tcpSocket.close();
     }
 
+    /**
+     * The longest time that a read waits for data, in milliseconds; 0: for ever. Other than in
+     * Java, the connection ends then: the read returns -1. It is checked every few seconds.
+     */
     public void setSoTimeout(int timeout)   throws SocketException {
-	throw new Error("no setsotimout");
+	tcpSocket.setReadTimeout(timeout);
     }
 }
