@@ -94,7 +94,7 @@ public class TCP implements IPConsumer, Runnable {
     }
 
     // durchsucht die Liste der bestehenden Verbindungen nach einer passenden
-    private TCPSocket findSocket(IPAddress si, IPAddress di, int sp, int dp) {
+    TCPSocket findSocket(IPAddress si, IPAddress di, int sp, int dp) {
 	Enumeration e = tcpSockets.elements();
 	TCPSocket comp;
 	

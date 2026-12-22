@@ -43,6 +43,7 @@ public class TCPOutputStream extends OutputStream {
     @Override
     public void flush() throws IOException {
 	int buf_size = buf_pos;
+	if (buf_size == 0) return; // an empty packet is never acknowledged
 	byte[] sendBuf = new byte[buf_size];
 	for (int i = 0; i < buf_size; i++) {
 	    sendBuf[i] = buffer[i];
