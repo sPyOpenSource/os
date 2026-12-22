@@ -38,14 +38,19 @@ public final class X25519 {
     private X25519() {
     }
 
-    /** The public key of a private key: scalar * 9 */
+    /** The public key of a private key: scalar * 9
+     * @param privateKey
+     * @return  */
     public static byte[] publicKey(byte[] privateKey) {
         final byte[] base = new byte[32];
         base[0] = 9;
         return scalarMult(privateKey, base);
     }
 
-    /** The shared secret, scalar * u; null if it is all zeros (a bad point) */
+    /** The shared secret, scalar * u; null if it is all zeros (a bad point)
+     * @param privateKey
+     * @param peerPublic
+     * @return  */
     public static byte[] sharedSecret(byte[] privateKey, byte[] peerPublic) {
         final byte[] s = scalarMult(privateKey, peerPublic);
         int any = 0;
@@ -172,9 +177,7 @@ public final class X25519 {
             t[i] += 38 * t[i + 32];
         }
         // t[31] may be large: carry before folding the column above it
-        for (int i = 0; i < 32; i++) {
-            o[i] = t[i];
-        }
+        System.arraycopy(t, 0, o, 0, 32);
         carry(o);
         carry(o);
     }
