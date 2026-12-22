@@ -45,6 +45,8 @@ final class MixerStream implements SoundStream, Service {
     private int phase;
     /** Bytes in the buffer of the device until the last sample of this stream is heard */
     int pending;
+    /** Samples of this stream have been put into the buffer of the device */
+    boolean started;
 
     MixerStream(SoundMixer mixer, Memory buffer, int rate, int channels) {
         this.mixer = mixer;
@@ -184,6 +186,7 @@ final class MixerStream implements SoundStream, Service {
 
     /** Copy up to length bytes. @return the number of bytes copied */
     int copyTo(Memory target, int offset, int length) {
+        started = true;
         final int position = read;
         int count = Math.min(length, written - position);
         count -= count % frameSize;
@@ -203,6 +206,7 @@ final class MixerStream implements SoundStream, Service {
      * @return the number of frames added
      */
     int mixTo(int[] sum, int frames, int deviceRate) {
+        started = true;
         final int g = getGain();
         final int size = frameSize;
         final int right = channels == 2 ? 1 : 0;

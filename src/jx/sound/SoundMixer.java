@@ -4,6 +4,7 @@ import jx.fs.FS;
 import jx.timer.TimerHandler;
 import jx.timer.TimerManager;
 import jx.zero.AtomicVariable;
+import jx.zero.BootFS;
 import jx.zero.CPUManager;
 import jx.zero.CPUState;
 import jx.zero.Clock;
@@ -13,6 +14,7 @@ import jx.zero.InitialNaming;
 import jx.zero.Memory;
 import jx.zero.MemoryManager;
 import jx.zero.Naming;
+import jx.zero.ReadOnlyMemory;
 import jx.zero.Service;
 
 /**
@@ -41,6 +43,9 @@ public class SoundMixer implements SoundSystem, Service, Runnable {
     private static final int LEAD_MILLIS = 400;
     private static final int DEFAULT_RATE = 48000;
     private static final int POLL_STEPS = 16;
+    /** In the boot image, in the order of the constants in SoundSystem. test/WM/src/SoundPack.java makes them. */
+    private static final String[] SYSTEM_SOUND_FILES = {"javaos_startup.wav", "javaos_shutdown.wav",
+        "javaos_click.wav", "javaos_error.wav", "javaos_notify.wav"};
 
     private final PCMDevice device;
     private final Memory ring;
@@ -61,9 +66,32 @@ public class SoundMixer implements SoundSystem, Service, Runnable {
     private final Memory[] freeBuffers = new Memory[MAX_STREAMS];
     private final int[] sum = new int[CHUNK_FRAMES * 2];
 
+    private final SoundClip[] clips = new SoundClip[SYSTEM_SOUNDS];
+
     private int volume = 100;
     private volatile int gain = 256;
     private volatile boolean muted;
+
+    /** Writes a clip that is longer than the buffer of a stream */
+    private static final class ClipWriter implements Runnable {
+        private final SoundStream stream;
+        private final SoundClip clip;
+        private final int written;
+
+        ClipWriter(SoundStream stream, SoundClip clip, int written) {
+            this.stream = stream;
+            this.clip = clip;
+            this.written = written;
+        }
+
+        @Override
+        public void run() {
+            final SoundOutput output = new SoundOutput(stream);
+            if (output.write(clip.samples, clip.offset + written, clip.length - written)) {
+                output.finish();
+            }
+        }
+    }
 
     /** An object of its own, because a service can have only one portal interface */
     private final class Tick implements TimerHandler {
@@ -114,7 +142,28 @@ public class SoundMixer implements SoundSystem, Service, Runnable {
     }
 
     public void start() {
+        loadSystemSounds();
         new Thread(this, "SoundMixer").start();
+    }
+
+    private void loadSystemSounds() {
+        final BootFS bootFS = (BootFS) InitialNaming.getInitialNaming().lookup("BootFS");
+        for (int i = 0; i < SYSTEM_SOUNDS; i++) {
+            final String name = SYSTEM_SOUND_FILES[i];
+            try {
+                if (bootFS.lookup(name)) {
+                    // The kernel gives read-only memory, which is of another type
+                    final ReadOnlyMemory file = bootFS.getFile(name);
+                    final Memory image = memoryManager.alloc(file.size());
+                    file.copyToMemory(image, 0, 0, file.size());
+                    clips[i] = new WavPlayer(this, image, name).toClip();
+                } else {
+                    Debug.out.println("Sound: no " + name + " in the boot image");
+                }
+            } catch (Throwable t) {
+                Debug.out.println("Sound: " + name + ": " + t.getMessage());
+            }
+        }
     }
 
     // ---------------------------------------------------------------- SoundSystem
@@ -166,6 +215,33 @@ public class SoundMixer implements SoundSystem, Service, Runnable {
             new Thread(new WavPlayer(this, fs, fileName), "WavPlayer").start();
         }
         return free;
+    }
+
+    @Override
+    public boolean playSystemSound(int which) {
+        final SoundClip clip = which < 0 || which >= SYSTEM_SOUNDS ? null : clips[which];
+        final SoundStream stream = clip == null ? null : open(clip.rate, clip.channels);
+        if (stream == null) {
+            return false;
+        }
+        final int written = stream.write(clip.samples, clip.offset, clip.length);
+        if (written == clip.length) {
+            stream.finish();
+        } else {
+            new Thread(new ClipWriter(stream, clip, written), "SystemSound").start();
+        }
+        return true;
+    }
+
+    @Override
+    public boolean isPlaying() {
+        for (int i = 0; i < MAX_STREAMS; i++) {
+            if (streams[i] != null) {
+                return true;
+            }
+        }
+        // The end of the last sound can still be on the way through the device
+        return running;
     }
 
     @Override
@@ -331,7 +407,12 @@ public class SoundMixer implements SoundSystem, Service, Runnable {
                 }
             }
         }
-        if (readyCount > 0 && queued < lead / 3 && lead < ringSize - 2 * device.getFragmentSize() - CHUNK) {
+        // A new stream may well come when little or nothing is left of the others: that is not late
+        boolean late = false;
+        for (int i = 0; i < readyCount; i++) {
+            late |= ready[i].started;
+        }
+        if (late && queued < lead / 3 && lead < ringSize - 2 * device.getFragmentSize() - CHUNK) {
             leadMillis *= 2;
             setLead();
         }
@@ -340,8 +421,10 @@ public class SoundMixer implements SoundSystem, Service, Runnable {
             writePosition = (position + CHUNK) % ringSize;
             queued = CHUNK;
             silence = 0;
-            gaps++;
-            Debug.out.println("Sound: a gap, number " + gaps + ", now " + leadMillis + " ms ahead");
+            if (late) {
+                gaps++;
+                Debug.out.println("Sound: a gap, number " + gaps + ", now " + leadMillis + " ms ahead");
+            }
         }
         watchInterrupts(played);
     }

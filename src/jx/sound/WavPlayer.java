@@ -30,6 +30,8 @@ public final class WavPlayer implements Runnable {
 
     private final SoundSystem sound;
     private final FS fs;
+    /** The whole file, instead of one on the stick, or null */
+    private final Memory image;
     private final String fileName;
     private final Memory buffer;
 
@@ -43,8 +45,18 @@ public final class WavPlayer implements Runnable {
     private int dataLength;
 
     public WavPlayer(SoundSystem sound, FS fs, String fileName) {
+        this(sound, fs, null, fileName);
+    }
+
+    /** For a file that is in memory, see {@link #toClip} */
+    WavPlayer(SoundSystem sound, Memory image, String fileName) {
+        this(sound, null, image, fileName);
+    }
+
+    private WavPlayer(SoundSystem sound, FS fs, Memory image, String fileName) {
         this.sound = sound;
         this.fs = fs;
+        this.image = image;
         String name = fileName;
         while (name.startsWith("/")) {
             name = name.substring(1);
@@ -72,6 +84,16 @@ public final class WavPlayer implements Runnable {
         } catch (Throwable t) {
             return false; // the file systems report a missing file in different ways
         }
+    }
+
+    /** The samples of a file in memory, without a copy: 16 bits only */
+    SoundClip toClip() throws Exception {
+        length = image.size();
+        readHeader();
+        if (width != 2) {
+            throw new Exception("not 16 bits");
+        }
+        return new SoundClip(image, dataStart, dataLength - dataLength % (2 * channels), rate, channels);
     }
 
     /** Play the file and return when it has been heard. */
@@ -217,6 +239,10 @@ public final class WavPlayer implements Runnable {
     }
 
     private void read(int position, int count) throws Exception {
+        if (image != null) {
+            buffer.copyFromMemory(image, position, 0, count);
+            return;
+        }
         int done = 0;
         while (done < count) {
             // Into the start of the buffer only: the file system has no offset for it

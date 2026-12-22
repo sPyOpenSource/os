@@ -14,6 +14,15 @@ public interface SoundSystem extends Portal {
     /** The name of the portal in the naming service */
     String PORTAL_NAME = "Sound";
 
+    /** The sounds of the desktop, for {@link #playSystemSound} */
+    int STARTUP = 0;
+    int SHUTDOWN = 1;
+    int CLICK = 2;
+    int ERROR = 3;
+    int NOTIFY = 4;
+    /** How many there are */
+    int SYSTEM_SOUNDS = 5;
+
     /** The name of the sound device */
     String getDeviceName();
 
@@ -37,6 +46,17 @@ public interface SoundSystem extends Portal {
      *         missing or not playable is reported on the console only
      */
     boolean play(String fileName);
+
+    /**
+     * Play one of the sounds of the desktop in the background; {@link SystemSounds} is the easy way.
+     *
+     * @param which STARTUP, SHUTDOWN, CLICK, ERROR or NOTIFY
+     * @return false if this sound is not in the boot image, or if too many streams are open
+     */
+    boolean playSystemSound(int which);
+
+    /** Is there still something to hear, or is a stream open? */
+    boolean isPlaying();
 
     /** @param percent the volume of everything, from 0 to 100 */
     void setVolume(int percent);
