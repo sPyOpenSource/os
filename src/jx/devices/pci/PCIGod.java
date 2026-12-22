@@ -136,6 +136,10 @@ public class PCIGod implements PCIAccess, PCIHB, PCI, Service {
 	       if ((classCode & ~CLASSCODE_PIF_MASK) == CLASSCODE_PCI_BRIDGE ){
 		  System.out.println("PCI bridge found: bus=" + bus + ", device=" + device + ", function=" + function);
 		  ++num_bus;
+		  // the BIOS may leave gaps between the bus numbers: go at least up to the one behind this bridge
+		  int secondary = (pcidev.readConfig(REG_BUS_NUMBERS) >> 8) & 0xff;
+		  if (secondary >= num_bus) num_bus = secondary + 1;
+		  if (num_bus > 127) num_bus = 127; // bus is a byte
 	       }
 	       devices.addElement(pcidev);
 	    }
@@ -300,6 +304,7 @@ interface PCIHB {
    int MAX_PCI_BUSSES		= 256;
    
    int CLASSCODE_PCI_BRIDGE	= 0x060400;
+   int REG_BUS_NUMBERS		= 0x18 >> 2; // of a bridge: primary, secondary, highest bus behind it
    
    int INVALID_ID		= 0xffffffff;
 }

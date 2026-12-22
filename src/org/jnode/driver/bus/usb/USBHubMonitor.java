@@ -623,6 +623,7 @@ public class USBHubMonitor implements USBConstants {
                     checkStatus(first);
                 } catch (Exception ex) {
                     //log.error("Error in USBHubMonitor", ex);
+                    System.out.println("USB ports not scanned: " + ex);
                 }
                 first = false;
             //}
