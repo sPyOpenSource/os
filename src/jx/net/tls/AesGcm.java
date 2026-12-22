@@ -83,8 +83,8 @@ public final class AesGcm {
         return ((x << 1) ^ ((x & 0x80) != 0 ? 0x1b : 0)) & 0xff;
     }
 
-    /** out = E(K, in); in and out may be the same array */
-    private void encryptBlock(byte[] in, byte[] out) {
+    /** out = E(K, in), one block of plain AES; in and out may be the same array */
+    public void encryptBlock(byte[] in, byte[] out) {
         final int[] s = state;
         for (int i = 0; i < 16; i++) {
             s[i] = (in[i] & 0xff) ^ roundKeys[i];

@@ -170,6 +170,23 @@ public final class P256 {
         return b.toArray();
     }
 
+    // ---------------------------------------------------------------- ECDH
+
+    /**
+     * The secret that two sides share (ECDH), as Bluetooth uses it for pairing.
+     *
+     * @return the x coordinate, or null if the public key is not a point on the curve
+     */
+    public static byte[] sharedSecret(byte[] privateKey, byte[] publicKey) {
+        if (!isPrivateKey(privateKey) || !isPublicKey(publicKey)) {
+            return null;
+        }
+        final int[][] q = multiply(privateKey, pointOf(publicKey));
+        final int[] x = new int[Modulus.LIMBS];
+        P.mul(x, q[0], P.invert(q[2]));
+        return P.leave(x);
+    }
+
     // ---------------------------------------------------------------- ECDSA
 
     /** The signature of a SHA-256 hash: r || s, 32 bytes each, as JWS wants it */
