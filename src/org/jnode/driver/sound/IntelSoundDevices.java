@@ -29,6 +29,8 @@ public final class IntelSoundDevices {
     /**
      * Look for controllers and claim them, without waiting. Only this accesses the PCI
      * configuration, which is not safe while another thread does the same.
+     * @param pci
+     * @param sleepManager
      */
     public IntelSoundDevices(PCIAccess pci, SleepManager sleepManager) {
         for (int i = 0; i < pci.getNumberOfDevices(); i++) {
@@ -50,7 +52,7 @@ public final class IntelSoundDevices {
     }
 
     public boolean isEmpty() {
-        return controllers.size() == 0;
+        return controllers.isEmpty();
     }
 
     /**
