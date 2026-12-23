@@ -61,7 +61,8 @@ public abstract class TlsConnection {
         this.seed = seed;
     }
 
-    /** Before the first read or write */
+    /** Before the first read or write
+     * @throws java.io.IOException */
     public abstract void handshake() throws IOException;
 
     final byte[] transcriptHash() {
@@ -179,23 +180,26 @@ public abstract class TlsConnection {
             throw new IOException("TLS: an empty record");
         }
         final int inner = plain[end] & 0xff;
-        if (inner == CONTENT_HANDSHAKE) {
-            handshakeBuffer.add(plain, 0, end);
-        } else if (inner == CONTENT_APPLICATION_DATA) {
-            final byte[] more = new byte[appData.length - appPosition + end];
-            System.arraycopy(appData, appPosition, more, 0, appData.length - appPosition);
-            System.arraycopy(plain, 0, more, appData.length - appPosition, end);
-            appData = more;
-            appPosition = 0;
-        } else if (inner == CONTENT_ALERT) {
-            final int description = end >= 2 ? plain[1] & 0xff : 0;
-            if (description == 0) {
-                closed = true; // close_notify
-            } else {
-                throw new IOException("TLS: the peer sent alert " + description);
-            }
-        } else {
-            throw new IOException("TLS: unexpected content type " + inner);
+        switch (inner) {
+            case CONTENT_HANDSHAKE:
+                handshakeBuffer.add(plain, 0, end);
+                break;
+            case CONTENT_APPLICATION_DATA:
+                final byte[] more = new byte[appData.length - appPosition + end];
+                System.arraycopy(appData, appPosition, more, 0, appData.length - appPosition);
+                System.arraycopy(plain, 0, more, appData.length - appPosition, end);
+                appData = more;
+                appPosition = 0;
+                break;
+            case CONTENT_ALERT:
+                final int description = end >= 2 ? plain[1] & 0xff : 0;
+                if (description == 0) {
+                    closed = true; // close_notify
+                } else {
+                    throw new IOException("TLS: the peer sent alert " + description);
+                }   break;
+            default:
+                throw new IOException("TLS: unexpected content type " + inner);
         }
         return inner;
     }
@@ -223,19 +227,23 @@ public abstract class TlsConnection {
 
     // ---------------------------------------------------------------- application data
 
-    /** Sends application data, in records of at most 16 KB */
+    /** Sends application data, in records of at most 16 KB
+     * @param data
+     * @throws java.io.IOException */
     public void write(byte[] data) throws IOException {
         for (int done = 0; done < data.length; done += 16384) {
             writeEncrypted(CONTENT_APPLICATION_DATA, data, done, Math.min(16384, data.length - done));
         }
     }
 
-    /** The application data of the connection as streams */
+    /** The application data of the connection as streams
+     * @return  */
     public final InputStream getInputStream() {
         return new Input(this);
     }
 
-    /** Collects small writes; flush sends them, close also says goodbye */
+    /** Collects small writes; flush sends them, close also says goodbye
+     * @return  */
     public final OutputStream getOutputStream() {
         return new Output(this);
     }
@@ -285,7 +293,9 @@ public abstract class TlsConnection {
         }
     }
 
-    /** The next byte of application data, or -1 when the server has closed the connection */
+    /** The next byte of application data, or -1 when the server has closed the connection
+     * @return
+     * @throws java.io.IOException  */
     public int read() throws IOException {
         while (appPosition >= appData.length) {
             if (closed) {
@@ -332,7 +342,8 @@ public abstract class TlsConnection {
         }
     }
 
-    /** Says goodbye (close_notify); the socket is the caller's */
+    /** Says goodbye (close_notify); the socket is the caller's
+     * @throws java.io.IOException */
     public void close() throws IOException {
         final byte[] alert = {1, 0};
         writeEncrypted(CONTENT_ALERT, alert, 0, 2);

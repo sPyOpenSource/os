@@ -39,7 +39,8 @@ public final class TlsServer extends TlsConnection {
         this.identity = identity;
     }
 
-    /** The host name the client asked for, or null */
+    /** The host name the client asked for, or null
+     * @return  */
     public String serverName() {
         return serverName;
     }

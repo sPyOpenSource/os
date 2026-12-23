@@ -1,6 +1,5 @@
 /build/
 /nbproject/private/
-/dist/
 
 # macOS
 .DS_Store
