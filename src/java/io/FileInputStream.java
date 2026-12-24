@@ -4,11 +4,13 @@ public class FileInputStream extends InputStream
 {
   private FileDescriptor fd;
   
+  @Override
   protected synchronized void finalize() throws IOException {
     if (fd != null)
       close();
   }
   
+  @Override
   public synchronized void close() throws IOException {
     if (fd == null)
       throw new IOException();
@@ -21,6 +23,7 @@ public class FileInputStream extends InputStream
     return fd;
   }
 
+  @Override
   public int available() throws IOException	{
     if (fd == null)
       throw new IOException();
@@ -28,21 +31,25 @@ public class FileInputStream extends InputStream
     return 0;
   }
   
+  @Override
   public int read() throws IOException
     {
       return 0;
     }
   
+  @Override
   public int read(byte[] b, int off, int len) throws IOException
     {
       return 0;
     }
 
+  @Override
     public int read(byte[] b) throws IOException
     {
       return 0;
     }
   
+  @Override
   public long skip(long n) throws IOException
     {
       return 0;

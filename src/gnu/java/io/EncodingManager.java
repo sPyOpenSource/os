@@ -218,7 +218,7 @@ findDecoderConstructor(String encoding, boolean cache)
 
           return(cons);
         }
-      catch(Exception e) { ; }
+      catch(Exception e) { }
     }
 
   throw new UnsupportedEncodingException(encoding);
@@ -261,7 +261,7 @@ findEncoderConstructor(String encoding, boolean cache)
 
           return(cons);
         }
-      catch(Exception e) { ; }
+      catch(Exception e) { }
     }
 
   throw new UnsupportedEncodingException(encoding);
@@ -359,8 +359,7 @@ getDecoder(InputStream in)
     {
 
 	// HACK!!!
-	//dec = (Decoder)default_decoder_cons.newInstance(params);
-	//dec = new gnu.java.io.decode.Decoder8859_1(in);
+	dec = new gnu.java.io.decode.Decoder8859_1(in);
     }
   catch(Exception e)
     {
