@@ -1,5 +1,6 @@
 package jx.net.tls;
 
+import java.util.ArrayList;
 import java.util.Vector;
 
 /** X.509 certificates, certificate requests and key files for ECDSA keys on P-256 */
@@ -39,9 +40,9 @@ public final class Certificates {
     public static byte[] privateKeyFromPem(String text) {
         try {
             byte[] ecKey = null;
-            final Vector pkcs8 = Pem.decode(text, "PRIVATE KEY");
-            if (pkcs8.size() > 0) {
-                final Der key = new Der((byte[]) pkcs8.elementAt(0)).expect(Der.SEQUENCE).inside();
+            final ArrayList pkcs8 = Pem.decode(text, "PRIVATE KEY");
+            if (!pkcs8.isEmpty()) {
+                final Der key = new Der((byte[]) pkcs8.get(0)).expect(Der.SEQUENCE).inside();
                 key.expect(Der.INTEGER);
                 final Der algorithm = key.expect(Der.SEQUENCE).inside();
                 if (!same(algorithm.expect(Der.OID).content(), OID_EC_PUBLIC_KEY)
@@ -50,11 +51,11 @@ public final class Certificates {
                 }
                 ecKey = key.expect(Der.OCTET_STRING).content();
             } else {
-                final Vector sec1 = Pem.decode(text, "EC PRIVATE KEY");
-                if (sec1.size() == 0) {
+                final ArrayList sec1 = Pem.decode(text, "EC PRIVATE KEY");
+                if (sec1.isEmpty()) {
                     return null;
                 }
-                ecKey = (byte[]) sec1.elementAt(0);
+                ecKey = (byte[]) sec1.get(0);
             }
             final Der ec = new Der(ecKey).expect(Der.SEQUENCE).inside();
             ec.expect(Der.INTEGER);

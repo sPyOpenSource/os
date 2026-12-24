@@ -3,13 +3,8 @@ package jx.devices.pci;
 import jx.zero.Naming;
 import jx.zero.Ports;
 import java.util.Vector;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 import jx.zero.Service;
 import jx.zero.InitialNaming;
-import jx.zero.timer.SleepManager;
-import org.jnode.driver.bus.usb.USBHubMonitor;
-import org.jnode.driver.bus.usb.uhci.UHCIDriver;
 
 /*
  * This class is *not* a PCIDevice, because it implements only the
@@ -40,7 +35,6 @@ public class PCIGod implements PCIAccess, PCIHB, PCI, Service {
         final PCIAccess depHandle = instance;
       
         // register as DEP
-        
         InitialNaming.getInitialNaming().registerPortal(depHandle, "PCIAccess");
         System.out.println("PCIAccess registered");
     }
@@ -70,7 +64,7 @@ public class PCIGod implements PCIAccess, PCIHB, PCI, Service {
       if ((old & CONFIG_ENABLE_MASK) != 0) 
 	return false;
       
-      ; // System.out.println("Success reading PCI configuration port");
+      // System.out.println("Success reading PCI configuration port");
       
       ports.outl_p(CONFIG_ADDRESS, ECD_MASK);
       ports.outb_p(CONFIG_ADDRESS + 3, (byte)0);
@@ -78,7 +72,7 @@ public class PCIGod implements PCIAccess, PCIHB, PCI, Service {
       ports.outl_p(CONFIG_ADDRESS, old);
       
       if (mode1res != 0) {
-	 ; // System.out.println("now checking pci bus");
+	 // System.out.println("now checking pci bus");
 	 if (lookForDevices()) return true;
 	 System.out.println("found no devices on this pci bus");
       }
@@ -88,7 +82,7 @@ public class PCIGod implements PCIAccess, PCIHB, PCI, Service {
       ports.outl_p(CONFIG_ADDRESS, old);
       
       if ((mode1res & CONF1_ENABLE_MSK1) == CONF1_ENABLE_RES1) {
-	 ; // System.out.println("now checking pci bus #2");
+	 // System.out.println("now checking pci bus #2");
 	 if (lookForDevices()) return true;
       }
       
@@ -152,15 +146,6 @@ public class PCIGod implements PCIAccess, PCIHB, PCI, Service {
       System.out.println("Devices:");
       for(int i = 0; i < devices.size(); ++i){
 	PCIDevice dev = (PCIDevice)devices.elementAt(i);
-        if(PCICodes.lookupClass(dev.getClassCode()).startsWith("USB")){
-            ; // System.out.println("USB found");
-            //new UHCICore(dev);
-            //UHCIDriver driver = new UHCIDriver(dev, (SleepManager)IO.getMemory().getInitialNaming().lookup("SleepManager"));
-            //USBHubMonitor monitor = new USBHubMonitor(dev, driver.getAPI(), (SleepManager)IO.getMemory().getInitialNaming().lookup("SleepManager"));
-            // Wire USB mass storage devices: on attach, mount a FatFileSystem
-            //monitor.addAttachListener(new USBStorageMount());
-            //monitor.startMonitor();
-        }
 	int irq = dev.getInterruptLine();
 	System.out.println(dev.getAddress().toString() + ": " +
 			   " (INT " + irq + ")" +
@@ -202,11 +187,10 @@ public class PCIGod implements PCIAccess, PCIHB, PCI, Service {
       ports.outl(CONFIG_ADDRESS, 0);
     }
    
-    /********************************************************************/
-    /* public interface for PCIAccess                                   */
-    /**
-     * @return ******************************************************************/
-   
+    /********************************************************************
+     * public interface for PCIAccess                                   
+     *
+     * @return **********************************************************/
     @Override
     public int getNumberOfDevices() {
       return devices.size();

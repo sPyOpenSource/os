@@ -1,6 +1,6 @@
 package jx.net.tls;
 
-import java.util.Vector;
+import java.util.ArrayList;
 
 /** PEM text (RFC 7468): the format of certificate and key files */
 public final class Pem {
@@ -20,8 +20,8 @@ public final class Pem {
     }
 
     /** The contents (byte[]) of all blocks with this label */
-    public static Vector decode(String text, String label) {
-        final Vector blocks = new Vector();
+    public static ArrayList decode(String text, String label) {
+        final ArrayList blocks = new ArrayList();
         final String begin = "-----BEGIN " + label + "-----";
         final String end = "-----END " + label + "-----";
         int at = text.indexOf(begin);
@@ -31,7 +31,7 @@ public final class Pem {
             if (to < 0) {
                 break;
             }
-            blocks.addElement(Base64.decode(text.substring(from, to)));
+            blocks.add(Base64.decode(text.substring(from, to)));
             at = text.indexOf(begin, to);
         }
         return blocks;
