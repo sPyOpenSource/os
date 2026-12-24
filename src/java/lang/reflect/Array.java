@@ -4,14 +4,16 @@ public final class Array {
 	private Array() {}
 	public static Object newInstance(Class componentType, int length)
 	    throws NegativeArraySizeException {
-	    if (componentType == null)
-	        throw new NullPointerException("componentType must not be null");
 	    if (length < 0)
 	        throw new NegativeArraySizeException();
 	    // Allocate a new array of the requested length.  Primitive component
 	    // types are recognized by name; object arrays (the common case used by
 	    // java.util.Arrays.copyOf and java.util.ArrayList) are allocated as
-	    // Object[].  This replaces the previous unconditional throw.
+	    // Object[].  A null componentType (for example when the component
+	    // class could not be resolved) is treated as Object to keep the
+	    // caller working instead of terminating the VM.
+	    if (componentType == null)
+	        return new Object[length];
 	    String typeName = componentType.getName();
 	    if ("boolean".equals(typeName)) return new boolean[length];
 	    if ("byte".equals(typeName))    return new byte[length];
