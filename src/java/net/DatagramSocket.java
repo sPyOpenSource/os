@@ -29,7 +29,7 @@ public class DatagramSocket
     }
   
     public synchronized void close() {
-      // fd = null;
+        receiver.close();
     }
   
     public void receive(DatagramPacket p) throws IOException  {
@@ -44,7 +44,7 @@ public class DatagramSocket
             UDPData udp = receiver.receive(buf);
         }
         UDPFormat b = new UDPFormat(buf, 26);
-        Debug.out.println("len: " + b.getLength());
+        //Debug.out.println("len: " + b.getLength());
         buf.copyToByteArray(p.buff, 0, 34, b.getLength());
         /*for(int i = 0; i < 100; i++){
             Debug.out.println(buf.get8(i));
@@ -69,7 +69,7 @@ public class DatagramSocket
     public void send(DatagramPacket p) throws IOException {
         //try {
             sender = net.getUDPSender(port, new IPv4Address(p.addr.getAddress()), p.getPort());
-            Debug.out.println("get udp sender");
+            //Debug.out.println("get udp sender");
         //} catch (UnknownAddressException ex) {
             //Logger.getLogger(DatagramSocket.class.getName()).log(Level.SEVERE, null, ex);
         //}
@@ -77,7 +77,7 @@ public class DatagramSocket
         Memory buf = net.getUDPBuffer(len + p.length + 34);
 
         buf.copyFromByteArray(p.buff, 0, len + 34, p.length);
-	Debug.out.println("SENDING udp REQUEST...");
+	//Debug.out.println("SENDING udp REQUEST...");
         buf = sender.send(buf);
     }
   
@@ -90,7 +90,7 @@ public class DatagramSocket
         net = (NetInit) InitialNaming.getInitialNaming().lookup("NIC");
         
 	receiver = net.getUDPReceiver(port, new Memory[] { 
-            net.getUDPBuffer(0), net.getUDPBuffer(0), net.getUDPBuffer(0), net.getUDPBuffer(0)
+            net.getUDPBuffer(), net.getUDPBuffer(), net.getUDPBuffer(), net.getUDPBuffer()
         }); 
     }
   

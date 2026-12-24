@@ -20,6 +20,7 @@
  
 package org.jnode.driver.bus.usb.uhci;
 
+import jx.zero.Clock;
 import jx.zero.InitialNaming;
 import jx.zero.Ports;
 
@@ -29,6 +30,7 @@ import jx.zero.Ports;
 public class UHCIIO implements UHCIConstants {
 
     private final Ports io;
+    private final Clock clock;
     private final int base;
 
     /**
@@ -38,6 +40,7 @@ public class UHCIIO implements UHCIConstants {
      */
     public UHCIIO(int base) {
         this.io = (Ports)InitialNaming.getInitialNaming().lookup("Ports");
+        this.clock = (Clock)InitialNaming.getInitialNaming().lookup("Clock");
         this.base = base;
     }
 
@@ -122,6 +125,24 @@ public class UHCIIO implements UHCIConstants {
      */
     protected final int getFrameNumber() {
         return io.inw_p(base + USBFRNUM);
+    }
+
+    /**
+     * Waits with the help of the frame number register, which counts milliseconds while the
+     * controller runs. The Clock can run some times too fast, and a device needs the full time.
+     */
+    protected final void delay(int ms) {
+        final int start = clock.getTimeInMillis();
+        int last = getFrameNumber() & 0x7FF;
+        int elapsed = 0;
+        while (elapsed <= ms) {
+            final int now = getFrameNumber() & 0x7FF;
+            elapsed += (now - last) & 0x7FF;
+            last = now;
+            if (clock.getTimeInMillis() - start > ms * 20) {
+                return; // the controller does not run
+            }
+        }
     }
 
     /**

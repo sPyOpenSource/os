@@ -8,317 +8,217 @@
  * by the Free Software Foundation; either version 2.1 of the License, or
  * (at your option) any later version.
  *
- * This library is distributed in the hope that it will be useful, but 
+ * This library is distributed in the hope that it will be useful, but
  * WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
- * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public 
+ * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public
  * License for more details.
  *
  * You should have received a copy of the GNU Lesser General Public License
- * along with this library; If not, write to the Free Software Foundation, Inc., 
+ * along with this library; If not, write to the Free Software Foundation, Inc.,
  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
  */
- 
+
 package org.jnode.driver.bus.usb.hub;
 
-//import org.jnode.driver.DeviceNotFoundException;
-//import org.jnode.driver.Driver;
-//import org.jnode.driver.DriverException;
+import jx.zero.Clock;
+import jx.zero.InitialNaming;
+
 import org.jnode.driver.bus.usb.SetupPacket;
 import org.jnode.driver.bus.usb.USBBus;
 import org.jnode.driver.bus.usb.USBControlPipe;
 import org.jnode.driver.bus.usb.USBDevice;
 import org.jnode.driver.bus.usb.USBException;
+import org.jnode.driver.bus.usb.USBHostControllerAPI;
 import org.jnode.driver.bus.usb.USBHubAPI;
-import org.jnode.driver.bus.usb.USBHubMonitor;
 import org.jnode.driver.bus.usb.USBRequest;
 
 /**
- * Driver for USB Hubs.
+ * The ports of a USB hub device (USB 2.0, chapter 11), through hub class requests on its
+ * default control pipe. Changes are found by asking for the status of the ports again and again,
+ * not through the status change endpoint of the hub.
  *
  * @author Ewout Prangsma (epr@users.sourceforge.net)
  */
 public class USBHubDriver implements USBHubAPI, USBHubConstants {
 
-    /**
-     * My logger
-     */
-    //private static final Logger log = Logger.getLogger(USBHubDriver.class);
-    /**
-     * The number of ports
-     */
-    private int nrPorts;
-    /**
-     * The devices per port
-     */
-    private USBDevice[] devices;
-    /**
-     * The monitor for this HUB
-     */
-    private USBHubMonitor monitor;
-    /**
-     * The HUB device itself
-     */
-    private USBDevice dev;
-    /**
-     * The HUB descriptor
-     */
-    private HubDescriptor descr;
-    /**
-     * Data packet for getPortStatus
-     */
+    /** The reset of a port takes 10 to 20 ms */
+    private static final int RESET_TIMEOUT = 500;
+
+    private final USBDevice dev;
+    private final USBHostControllerAPI hc;
+    private final HubDescriptor descr;
+    private final int nrPorts;
+    private final USBDevice[] devices;
     private final PortStatus statusData = new PortStatus();
+    /** GET_STATUS for each port, made once: every new request costs memory objects */
+    private final USBRequest[] statusRequests;
+    /** The port whose status is in statusData, -1 if none; until the next change of a port */
+    private int statusPort = -1;
+    private final Clock clock;
+    private int statusTime;
+    /** The status of a port is good for so long: the monitor asks twice in a row */
+    private static final int STATUS_VALID = 20;
 
     /**
-     * @see org.jnode.driver.Driver#startDevice()
+     * Read the hub descriptor and power the ports.
+     *
+     * @param dev the hub, with its configuration set
+     * @param hc the controller of the bus
      */
-    protected void startDevice() throws Exception {
-        this.dev = null;//(USBDevice) getDevice();
-
-        try {
-            // Read the descriptor
-            this.descr = new HubDescriptor();
-            dev.readDescriptor(USB_RT_HUB, USB_DT_HUB, 0, 0, -1, descr);
-            //log.debug("Read HUB: " + descr);
-            // Set the variables
-            this.nrPorts = descr.getNumPorts();
-            this.devices = new USBDevice[nrPorts];
-
-            // Power the ports
-            powerOn();
-
-            // Create the monitor
-            monitor = new USBHubMonitor(dev, null, null);
-            //monitor.startMonitor();
-        } catch (USBException ex) {
-            throw new Exception(ex);
-        }
+    public USBHubDriver(USBDevice dev, USBHostControllerAPI hc) throws USBException {
+        this.dev = dev;
+        this.hc = hc;
+        this.descr = new HubDescriptor();
+        dev.readDescriptor(USB_RT_HUB, USB_DT_HUB, 0, 0, -1, descr);
+        this.nrPorts = descr.getNumPorts();
+        this.devices = new USBDevice[nrPorts];
+        this.statusRequests = new USBRequest[nrPorts];
+        this.clock = (Clock) InitialNaming.getInitialNaming().lookup("Clock");
+        powerOn();
     }
 
-    /**
-     * @see org.jnode.driver.Driver#stopDevice()
-     */
-    protected void stopDevice() throws Exception {
-        // First stop all devices connected to this HUB.
-        for (int i = 0; i < nrPorts; i++) {
-            final USBDevice dev = devices[i];
-            if (dev != null) {
-                try {
-                    //dev.getManager().stop(dev);
-                } catch (Exception ex) {
-                    //log.error("Device not found " + dev.getId(), ex);
-                }
-            }
-            devices[i] = null;
-        }
-        if (monitor != null) {
-            monitor.stopMonitor();
-            monitor = null;
-        }
-        this.nrPorts = 0;
-        this.devices = null;
-        this.dev = null;
-        // Now unregister the API
-        //final USBDevice dev = (USBDevice) getDevice();
-        //dev.unregisterAPI(USBHubAPI.class);
+    /** @return the hub device */
+    public USBDevice getHubDevice() {
+        return dev;
     }
 
-    /**
-     * @see org.jnode.driver.bus.usb.USBHubAPI#clearPortConnectionStatusChanged(int)
-     */
     @Override
-    public void clearPortConnectionStatusChanged(int port)
-        throws USBException {
+    public void clearPortConnectionStatusChanged(int port) throws USBException {
         testPort(port);
         clearPortFeature(port, USB_PORT_FEAT_C_CONNECTION);
     }
 
-    /**
-     * @see org.jnode.driver.bus.usb.USBHubAPI#getDevice(int)
-     */
+    @Override
     public USBDevice getDevice(int port) {
         testPort(port);
         return this.devices[port];
     }
 
-    /**
-     * @see org.jnode.driver.bus.usb.USBHubAPI#getNumPorts()
-     */
+    @Override
     public int getNumPorts() {
         return nrPorts;
     }
 
-    /**
-     * @see org.jnode.driver.bus.usb.USBHubAPI#getPortStatus(int)
-     */
-    public synchronized int getPortStatus(int port) throws USBException {
+    @Override
+    public int getPortStatus(int port) throws USBException {
         readPortStatus(port, statusData);
-        return (statusData.getPortStatus() << 16) | statusData.getPortChange();
+        return (statusData.getPortStatus() << 16) | (statusData.getPortChange() & 0xFFFF);
     }
 
-    /**
-     * @see org.jnode.driver.bus.usb.USBHubAPI#getUSBBus()
-     */
+    @Override
     public USBBus getUSBBus() {
-        return null;//((USBDevice) getDevice()).getUSBBus();
+        return dev.getUSBBus();
     }
 
-    /**
-     * @see org.jnode.driver.bus.usb.USBHubAPI#isPortConnected(int)
-     */
-    public synchronized boolean isPortConnected(int port) throws USBException {
+    @Override
+    public boolean isPortConnected(int port) throws USBException {
         readPortStatus(port, statusData);
         return statusData.getPortStatusBits(USB_PORT_STAT_CONNECTION);
     }
 
-    /**
-     * @see org.jnode.driver.bus.usb.USBHubAPI#isPortConnectedToHighSpeed(int)
-     */
+    @Override
     public boolean isPortConnectedToHighSpeed(int port) throws USBException {
         readPortStatus(port, statusData);
         return statusData.getPortStatusBits(USB_PORT_STAT_HIGH_SPEED);
     }
 
-    /**
-     * @see org.jnode.driver.bus.usb.USBHubAPI#isPortConnectedToLowSpeed(int)
-     */
+    @Override
     public boolean isPortConnectedToLowSpeed(int port) throws USBException {
         readPortStatus(port, statusData);
         return statusData.getPortStatusBits(USB_PORT_STAT_LOW_SPEED);
     }
 
-    /**
-     * @see org.jnode.driver.bus.usb.USBHubAPI#isPortConnectionStatusChanged(int)
-     */
+    @Override
     public boolean isPortConnectionStatusChanged(int port) throws USBException {
         readPortStatus(port, statusData);
         return statusData.getPortChangeBits(USB_PORT_STAT_C_CONNECTION);
     }
 
-    /**
-     * @see org.jnode.driver.bus.usb.USBHubAPI#isPortEnabled(int)
-     */
+    @Override
     public boolean isPortEnabled(int port) throws USBException {
         readPortStatus(port, statusData);
         return statusData.getPortStatusBits(USB_PORT_STAT_ENABLE);
     }
 
-    /**
-     * @see org.jnode.driver.bus.usb.USBHubAPI#resetPort(int)
-     */
+    /** Reset the port and wait until the hub has finished it; the reset enables the port. */
+    @Override
     public void resetPort(int port) throws USBException {
         testPort(port);
         setPortFeature(port, USB_PORT_FEAT_RESET);
+        for (int time = 0; time < RESET_TIMEOUT; time += 10) {
+            hc.delay(10);
+            readPortStatus(port, statusData);
+            if (statusData.getPortChangeBits(USB_PORT_STAT_C_RESET)
+                || !statusData.getPortStatusBits(USB_PORT_STAT_RESET)) {
+                break;
+            }
+        }
+        clearPortFeature(port, USB_PORT_FEAT_C_RESET);
+        // The device needs 10 ms after the reset (reset recovery)
+        hc.delay(10);
     }
 
-    /**
-     * @see org.jnode.driver.bus.usb.USBHubAPI#setDevice(org.jnode.driver.bus.usb.USBDevice, int)
-     */
+    @Override
     public void setDevice(USBDevice dev, int port) {
         testPort(port);
         this.devices[port] = dev;
     }
 
-    /**
-     * @see org.jnode.driver.bus.usb.USBHubAPI#setPortEnabled(int, boolean)
-     */
+    @Override
     public void setPortEnabled(int port, boolean enabled) throws USBException {
         testPort(port);
-        if (enabled) {
-            setPortFeature(port, USB_PORT_FEAT_ENABLE);
-        } else {
+        // Only the reset enables a port
+        if (!enabled) {
             clearPortFeature(port, USB_PORT_FEAT_ENABLE);
         }
     }
 
-    /**
-     * @see org.jnode.driver.bus.usb.USBHubAPI#unsetDevice(int)
-     */
+    @Override
     public void unsetDevice(int port) {
         testPort(port);
         devices[port] = null;
     }
 
-    /**
-     * Test for a valid port number.
-     *
-     * @param port
-     * @throws IllegalArgumentException
-     */
-    private final void testPort(int port) throws IllegalArgumentException {
+    private void testPort(int port) throws IllegalArgumentException {
         if ((port < 0) || (port >= nrPorts)) {
-            throw new IllegalArgumentException("Invalid port number");
+            throw new IllegalArgumentException("Invalid port number " + port);
         }
     }
 
-    /**
-     * Clear a HUB feature
-     *
-     * @param featureSelector
-     * @throws USBException
-     */
-    /*private final void clearHubFeature(int featureSelector) throws USBException {
-         dev.clearFeature(USB_RT_HUB, 0, featureSelector);
-     }*/
-
-    /**
-     * Clear a Port feature
-     *
-     * @param port            0..nrPorts-1
-     * @param featureSelector
-     * @throws USBException
-     */
-    private final void clearPortFeature(int port, int featureSelector) throws USBException {
+    private void clearPortFeature(int port, int featureSelector) throws USBException {
+        statusPort = -1;
         dev.clearFeature(USB_RT_PORT, port + 1, featureSelector);
     }
 
-    /**
-     * Set a HUB feature
-     *
-     * @param featureSelector
-     * @throws USBException
-     */
-    /*private final void setHubFeature(int featureSelector) throws USBException {
-         dev.setFeature(USB_RT_HUB, 0, featureSelector);
-     }*/
-
-    /**
-     * Set a Port feature
-     *
-     * @param port            0..nrPorts-1
-     * @param featureSelector
-     * @throws USBException
-     */
-    private final void setPortFeature(int port, int featureSelector) throws USBException {
+    private void setPortFeature(int port, int featureSelector) throws USBException {
+        statusPort = -1;
         dev.setFeature(USB_RT_PORT, port + 1, featureSelector);
     }
 
-    /**
-     * Set power on all ports
-     *
-     * @throws USBException
-     */
-    private final void powerOn()
-        throws USBException {
+    private void powerOn() throws USBException {
         for (int port = 0; port < nrPorts; port++) {
             setPortFeature(port, USB_PORT_FEAT_POWER);
         }
-        // Wait for power good
-        try {
-            Thread.sleep(descr.getPowerOn2PowerGood());
-        } catch (InterruptedException ex) {
-            // Ignore
-        }
+        // Power on to power good, and some more for the devices to connect
+        hc.delay(descr.getPowerOn2PowerGood() + 100);
     }
 
-    /**
-     * Read the status of a given port into the given structure.
-     */
     private void readPortStatus(int port, PortStatus data) throws USBException {
         testPort(port);
+        final int now = clock.getTimeInMillis();
+        if (port == statusPort && now - statusTime < STATUS_VALID) {
+            return;
+        }
+        statusPort = -1;
         final USBControlPipe pipe = dev.getDefaultControlPipe();
-        final USBRequest req =
-            pipe.createRequest(new SetupPacket(USB_DIR_IN | USB_RT_PORT, USB_REQ_GET_STATUS, 0, port + 1, 4), data);
+        USBRequest req = statusRequests[port];
+        if (req == null) {
+            req = pipe.createRequest(new SetupPacket(USB_DIR_IN | USB_RT_PORT, USB_REQ_GET_STATUS, 0, port + 1, 4),
+                statusData);
+            statusRequests[port] = req;
+        }
         pipe.syncSubmit(req, GET_TIMEOUT);
+        statusPort = port;
+        statusTime = now;
     }
-
 }

@@ -53,7 +53,7 @@ public class StringDescriptor extends AbstractDescriptor {
      */
     public final String getString() {
         if (cachedString == null) {
-            final int strLen = (getLength() - 2) >> 1;
+            final int strLen = Math.max(0, (getLength() - 2) >> 1);
             final char[] str = new char[strLen];
             for (int i = 0; i < strLen; i++) {
                 str[i] = getChar(2 + (i << 1));

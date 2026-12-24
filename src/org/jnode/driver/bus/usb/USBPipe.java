@@ -77,7 +77,7 @@ public interface USBPipe {
      * @param request
      * @param timeout
      */
-    public void syncSubmit(USBRequest request, long timeout)
+    public void syncSubmit(USBRequest request, int timeout)
         throws USBException;
 
     /**

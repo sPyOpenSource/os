@@ -93,6 +93,7 @@ public class QueueHead extends AbstractTreeStructure {
 
     /**
      * Remove a given queue from the linked list starting at this queue.
+     * @param qh
      */
     public final void removeLink(QueueHead qh) {
         QueueHead p = this;
@@ -104,8 +105,9 @@ public class QueueHead extends AbstractTreeStructure {
                 return;
             }
         }
-        this.linkPointer = qh.linkPointer;
-        this.setInt(0, qh.getInt(0));
+        p.linkPointer = qh.linkPointer;
+        p.setInt(0, qh.getInt(0));
+        qh.linkPointer = null;
     }
 
     /**
@@ -162,7 +164,7 @@ public class QueueHead extends AbstractTreeStructure {
      *
      * @param td
      */
-    private final boolean isElement(TransferDescriptor td) {
+    final boolean isElement(TransferDescriptor td) {
         final int cur = getInt(1);
         final int ptr = td.getDescriptorAddress() & 0xFFFFFFF0;
         return ((cur & 1) == 0) && ((cur & 0xFFFFFFF0) == ptr);
@@ -197,8 +199,10 @@ public class QueueHead extends AbstractTreeStructure {
     /**
      * Convert to a String representation
      *
+     * @return 
      * @see java.lang.Object#toString()
      */
+    @Override
     public String toString() {
         return "QH[" + NumberUtils.hex(getInt(0)) + ", " + NumberUtils.hex(getInt(1)) + ']';
     }

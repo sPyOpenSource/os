@@ -144,6 +144,10 @@ public class InetAddress
         if (host.equals("laptop")) return new InetAddress(laptop);
         if (host.equals("home")) return new InetAddress(home);
         if (host.equals("all")) return new InetAddress(new byte[]{(byte)255, (byte)255, (byte)255, (byte)255});
+        // Other names: the name servers of the network
+        final jx.net.NetInit net = (jx.net.NetInit) jx.zero.InitialNaming.getInitialNaming().lookup("NET");
+        final jx.net.IPAddress address = net == null ? null : net.resolve(host);
+        if (address != null) return new InetAddress(address.getBytes());
         throw new UnknownHostException("unknown host " + host); 
     }
 

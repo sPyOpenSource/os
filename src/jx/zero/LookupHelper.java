@@ -2,7 +2,7 @@ package jx.zero;
 
 public class LookupHelper {
     private static final CPUManager cpuManager;
-    public static boolean verbose = true;
+    public static boolean verbose = false;
     
     static {
 	cpuManager = (CPUManager) InitialNaming.getInitialNaming().lookup("CPUManager");

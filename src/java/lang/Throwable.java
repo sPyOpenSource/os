@@ -98,6 +98,7 @@ public class Throwable
     
     public void printStackTrace(PrintStream s) {	
 	  if (this.message != null) s.println(this.message);
+	  if (backtrace == null) return; // from another domain
 	  for (int i = 0; i < backtrace.length; i++)
 	      s.println(i + " " + backtrace[i]);
     }

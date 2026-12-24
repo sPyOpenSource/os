@@ -13,6 +13,10 @@ public class InitialNaming implements Naming {
     public static Naming getInitialNaming() {
         return baseNaming;
     }
+
+    public static void setInitialNaming(Naming naming) {
+        baseNaming = naming;
+    }
     
     public InitialNaming(Naming baseNaming) {
 	InitialNaming.baseNaming = baseNaming;

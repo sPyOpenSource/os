@@ -129,6 +129,19 @@ public final class TransferDescriptor extends AbstractTreeStructure implements U
     }
 
     /**
+     * Prepare this TD for a new transfer with the same endpoint and data buffer.
+     *
+     * @param data0
+     * @param bufLength at least 1
+     * @param ioc
+     */
+    final void reuse(boolean data0, int bufLength, boolean ioc) {
+        final int token = getInt(2) & ~((0x7FF << 21) | (1 << 19));
+        setInt(2, token | ((bufLength - 1) << 21) | ((data0 ? 0 : 1) << 19));
+        setInt(1, ioc ? (origCtrl | TD_CTRL_IOC) : (origCtrl & ~TD_CTRL_IOC));
+    }
+
+    /**
      * Set the link pointer to the given transfer descriptor.
      *
      * @param td
@@ -252,6 +265,13 @@ public final class TransferDescriptor extends AbstractTreeStructure implements U
         } else {
             return len + 1;
         }
+    }
+
+    /**
+     * Has less data been transferred than requested? Only valid if this TD is not active.
+     */
+    public final boolean isShort() {
+        return getActualLength() < (((getInt(2) >>> 21) + 1) & 0x7FF);
     }
 
     /**

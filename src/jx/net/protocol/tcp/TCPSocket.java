@@ -56,6 +56,16 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
 //    private boolean do_retransmit;
     Memory[] bufs4newSocket = null;
     TCPSocket newClientSocket = null;
+
+    /** In inputBufs behind the last packet: the connection has ended */
+    private static final Object END = new Object();
+    private boolean connected; // now or before
+    private boolean ended;     // END is in inputBufs
+    /** The longest time to wait for data in milliseconds, 0 for ever */
+    private volatile int readTimeout = 0;
+    /** Since when readFromInputBuffer waits */
+    private volatile boolean reading;
+    private volatile int readingSince;
     
     public static final  TCPSocketState CLOSED      = new TCPSocketState();
     public static final  TCPSocketState LISTEN      = new TCPSocketState();
@@ -75,6 +85,7 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
     public static final int  MAX_RETRANSMITS = 5;
     private static final int CLOSE_TIME = 100;
     private static final int TIMEOUT = 100;
+    private static final int CLOSE_WAIT_TIME = 10000; // for the answer to our FIN
     private static final int MAX_LISTENQ_LENGTH = 10;
     private static final int MAX_RETRANSMITQ_LENGTH = 10;
     CPUManager cpuManager;   
@@ -116,7 +127,7 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
 //	retransmit_CAS = cpuManager.getCAS("jx/net/protocol/tcp/TCPSocket", "do_retransmit");
 //	retransmit_CAS.casBoolean(this, true, false);
 
-	timerManager = (TimerManager)InitialNaming.getInitialNaming().lookup("TimerManager");
+	timerManager = tcp.timerManager;
 	localWindowSize = 0xFFFF; //hack
     }
 
@@ -150,7 +161,15 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
     void setSocketState(TCPSocketState state) {
 	if (debug)  Debug.out.println("State changed from " + SocketState2String(getSocketState()) + " to " + SocketState2String(state));
 	//this.state.set(state);
+	timer = 0;  // a timeout belongs to one state
 	this.state.atomicUpdateUnblock(state, waitingThread);
+	if (state == ESTABLISHED) {
+	    connected = true;
+	} else if (connected && !ended) {
+	    // Nothing more comes, a reader must not wait any longer
+	    ended = true;
+	    inputBufs.appendElement(END);
+	}
     }
     
     public TCPSocketState getSocketState() {
@@ -243,7 +262,7 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
 	if (!packet.areFlagsSet(TCPFormat.ACK)) seq++;
 
 	if (lowerLayer == null) {
-	    Debug.out.println("TCPSocket: lowerLayer is null, retrying getIPSender(remoteIP)");
+	    //Debug.out.println("TCPSocket: lowerLayer is null, retrying getIPSender(remoteIP)");
 	    try {
 		lowerLayer = tcp.getIPSender(remoteIP);
 	    } catch (UnknownAddressException e) {
@@ -264,6 +283,16 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
 	}
 	
     }	
+
+    /** For a server socket. Requests from before are dropped: nobody waits for the answers. */
+    void changeLocalAddress(IPAddress address) {
+	localIP = address;
+	IPData d;
+	while ((d = (IPData)listenQ.nonblockingUndockFirstElement()) != null) {
+	    if (MEMORYCYCLE) usableBufs.appendElement(d);
+	}
+	if (getSocketState() == SYN_RCVD) setSocketState(CLOSED);
+    }
 
     private Memory insertConnectionReq(IPData d){
 	if (listenQ.size() >= MAX_LISTENQ_LENGTH) {
@@ -293,6 +322,15 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
 
 	if (LISTENQ) {
 	    TCPFormat packet = new TCPFormat(d, d.getDestinationAddress(), d.getSourceAddress());
+	    if (packet.areFlagsSet(TCPFormat.SYN) && st == SYN_RCVD
+		&& packet.getSourcePort() == remotePort && d.getSourceAddress().equals(remoteIP)) {
+		// The peer did not get our answer or asked again before it came
+		if (packet.getSequenceNumber() + 1 == ack) {
+		    seq--;
+		    sendHeaderOnlyPacket(TCPFormat.SYN | TCPFormat.ACK);
+		}
+		return d.getMemory();
+	    }
 	    if (packet.areFlagsSet(TCPFormat.SYN) && st != LISTEN) {
 		if (debug) Debug.out.println("TCP: storing connection request");
 		return  insertConnectionReq(d);
@@ -329,6 +367,12 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
 	else if (st == CLOSED)       ret = d.getMemory();
 	else throw new Error("unexpected state:" + SocketState2String(st));
 	return ret;
+    }
+
+    /** give up the connection */
+    private void abort() {
+	sendHeaderOnlyPacket(TCPFormat.RST);
+	setSocketState(CLOSED);
     }
 
     public void processServerSocket(){
@@ -368,6 +412,12 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
 
 	if (st == ESTABLISHED) { 
 	    checkRetransmit();
+	    checkReadTimeout();
+	} else if (st == FIN_WAIT_1) {
+	    checkRetransmit();
+	    if (timeout(CLOSE_WAIT_TIME)) abort();
+	} else if (st == LAST_ACK || st == CLOSING) {
+	    if (timeout(CLOSE_WAIT_TIME)) abort();
 	} else if (st == TIME_WAIT) {
 	    time_wait();
 	} else if (st == SYN_SENT) {
@@ -385,10 +435,7 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
 	} else if (st == CLOSED) {
 	    tcp.unregisterSocket(this);
 	}
-//           else if (st == CLOSING)
 //	     else if (st == LISTEN)
-//           else if (st == LAST_ACK)
-//	     else if (st == FIN_WAIT_1)
     }
     
     
@@ -410,11 +457,9 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
 
 	seq = getInitialSequenceNumber();
 			
+	setSocketState(SYN_SENT); // first: the answer can arrive before send returns
 	sendHeaderOnlyPacket(TCPFormat.SYN);
-		
 	if (debug) Debug.out.println("TCPSocket.open: SYN-Packet sent");
-	
-	setSocketState(SYN_SENT);
 	waitingThread = cpuManager.getCPUState();
 	state.blockIfEqual(SYN_SENT);
 	waitingThread = null; // fix it: beware of race condition!!
@@ -430,23 +475,25 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
 	if (debug) Debug.out.println("TCPSocket.close called in state: " + SocketState2String(st));
 
 	if (st == SYN_RCVD || st == ESTABLISHED) {
-	    sendHeaderOnlyPacket(TCPFormat.FIN);
-	    if (debug) Debug.out.println("TCPSocket.close: FIN-Packet sent");
+	    // The state first: the answer can arrive before send returns.
+	    // A FIN without ACK is dropped by the peer (RFC 793, 3.9).
 	    setSocketState(FIN_WAIT_1);
+	    sendHeaderOnlyPacket(TCPFormat.FIN | TCPFormat.ACK);
+	    if (debug) Debug.out.println("TCPSocket.close: FIN-Packet sent");
 	    waitingThread = cpuManager.getCPUState();
 	    state.blockIfEqual(FIN_WAIT_1);
 	    state.blockIfEqual(FIN_WAIT_2);
 	    waitingThread = null; // fix it: beware of race condition!!
-	    if (getSocketState() != CLOSED) {
+	    st = getSocketState();
+	    if (st != CLOSED && st != TIME_WAIT && st != CLOSING) {
 		sendHeaderOnlyPacket(TCPFormat.RST);
 		throw new java.io.IOException("Verbindung konnte nicht geschlossen werden.\n[TCPSocket.open: state(="+SocketState2String(getSocketState())+") != CLOSED]");
 	    }
 
 	} else if (st == LISTEN || st == SYN_SENT) {
 	    setSocketState(CLOSED);
-	} else if (st == LAST_ACK || st == FIN_WAIT_1 || st == FIN_WAIT_2 || st == CLOSING || st == TIME_WAIT) {
-	    throw new Error(SocketState2String(st) + ": setSocketState(CLOSED); return;");
-	} else if (st == CLOSED || st == CLOSING) { 
+	} else if (st == LAST_ACK || st == FIN_WAIT_1 || st == FIN_WAIT_2 || st == CLOSING || st == TIME_WAIT || st == CLOSED) {
+	    // the connection is being closed already (by the peer)
 	} else 
 	    throw new Error (" a terrible Error occured");
     }
@@ -463,7 +510,15 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
 	
 	if (LISTENQ) {
 	    // search for pending connections
-	    IPData d = (IPData)listenQ.nonblockingUndockFirstElement();
+	    IPData d;
+	    while ((d = (IPData)listenQ.nonblockingUndockFirstElement()) != null) {
+		// A peer that waits asks again after a second. If its first request was accepted
+		// meanwhile, the others must not disturb the connection.
+		TCPFormat request = new TCPFormat(d, d.getDestinationAddress(), d.getSourceAddress());
+		if (tcp.findSocket(d.getSourceAddress(), localIP, request.getSourcePort(), localPort) == null)
+		    break;
+		if (MEMORYCYCLE) usableBufs.appendElement(d);
+	    }
 	    if (d != null) {
 		if (debug) Debug.out.println("TCPSocket on port " + localPort + ": using waiting connection from " + d.getSourceAddress());
 		d.setMemory(listen(d));
@@ -477,8 +532,10 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
 	tcp.registerServerSocket(this);
 	
 	waitingThread = cpuManager.getCPUState();  // beware of race conditions!!
-	state.blockIfEqual(LISTEN);
-	state.blockIfEqual(SYN_RCVD);
+	TCPSocketState st;
+	while ((st = getSocketState()) == LISTEN || st == SYN_RCVD) {
+	    state.blockIfEqual(st); // can return early
+	}
 	waitingThread = null;
 
 	if (getSocketState() != ESTABLISHED)
@@ -555,9 +612,6 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
 	    TCPData data = (TCPData) retransmitQueue.elementAt(i);
 	    TCPFormat packet = new TCPFormat(data);
 	    if (packet.getSequenceNumber() == seqNr) {
-		TCPData del = null;//(TCPData)retransmitQueue.remove(i);
-		if (del != data)
-		    throw new Error("wrong element deleted from retransmit Q");
 		/* if (debug) */ Debug.out.println("forceRetransmit [" + seqNr + "]");
 		retransmit(data);
 		return;
@@ -582,19 +636,32 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
 	    TCPData data = (TCPData) retransmitQueue.elementAt(i);
 	    TCPFormat packet = new TCPFormat(data);
 	    //Debug.out.println(" pckTS:"+data.getRetransmitTimestamp()+" cutTime"+currentTime+" dif:"+compareUnsigned(data.getRetransmitTimestamp(), currentTime));
-	    if ((compareUnsigned(data.getRetransmitTimestamp(), currentTime) <= 0) 
-		&& (data.getRetransmitCounter() < MAX_RETRANSMITS)) {
-		TCPData del = null;//(TCPData)retransmitQueue.remove(i);
-		if (del != data)
-		    throw new Error("wrong element deleted from retransmit Q");
-		i--;
-		qlen--;
+	    if (compareUnsigned(data.getRetransmitTimestamp(), currentTime) <= 0) {
+		if (data.getRetransmitCounter() >= MAX_RETRANSMITS) {
+		    Debug.out.println("TCPSocket: no answer from the peer, closing the connection");
+		    abort();
+		    return;
+		}
 		retransmit(data);
 	    }
 	}
     }
 
-    /* retransmitts packet data and appends it to the retransmittQ */
+    @Override
+    public void setReadTimeout(int millis) {
+	readTimeout = millis;
+    }
+
+    /** Called every few seconds: gives up a connection whose peer has been silent for too long */
+    private void checkReadTimeout() {
+	if (readTimeout > 0 && reading && timerManager != null
+	    && timerManager.getTimeInMillis() - readingSince > readTimeout) {
+	    if (debug) Debug.out.println("TCPSocket: nothing received for " + readTimeout + " ms, closing the connection");
+	    abort();
+	}
+    }
+
+    /* sends a copy of packet data again; data stays in the retransmitQ until it is acknowledged */
     private void retransmit(TCPData data){
         if (debug) Debug.out.println("retransmit: queue length is " + retransmitQueue.size());
 	if (retransmitQueue.isEmpty())
@@ -611,41 +678,27 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
 	
 	data.setRetransmitCounter(data.getRetransmitCounter() + 1);
 	data.setRetransmitTimestamp(data.getRetransmitTimestamp() + RETRANSMIT_INTERVAL);
-	TCPData d = null;
-	// Paket kopieren
-	if (MEMORYCYCLE) {
-	    IPData ipd = (IPData)usableBufs.nonblockingUndockFirstElement();
-	    if (ipd == null) 
-		Debug.out.println("TCPSocket on port " + localPort + ": No buffer available, no re-retransmition");
-	    else { 
-		d = new TCPData(ipd);
-		d.mem.copyFromMemory(data.mem, 0, 0, data.mem.size());
-	    }
-	} else {
-	    d = new TCPData(new IPDataImpl());
-	    d.mem = tcp.getTCPBuffer1();
-	    d.mem.copyFromMemory(data.mem, 0, 0, data.mem.size());
-	}
-	
 	if (lowerLayer == null) {
 	    Debug.out.println("TCPSocket: lowerLayer is null, cannot send data");
 	    return;
 	}
-	Memory back = lowerLayer.send(data.mem,data.offset,data.size);
+	IPData d;
+	if (MEMORYCYCLE) {
+	    d = (IPData)usableBufs.nonblockingUndockFirstElement();
+	    if (d == null) {
+		Debug.out.println("TCPSocket on port " + localPort + ": No buffer available, no retransmition");
+		return;
+	    }
+	} else {
+	    d = new IPDataImpl();
+	    d.setMemory(tcp.getTCPBuffer1());
+	}
+	d.getMemory().copyFromMemory(data.mem, 0, 0, data.mem.size());
+	Memory back = lowerLayer.send(d.getMemory(), 0x22, data.size);
 	remoteWindowSize -= size;
 	if (MEMORYCYCLE) {
-	    data.mem = back;
-		usableBufs.appendElement(data);
-	}
-	
-	// Paket in Retransmitqueue einhaengen
-	if (d != null) {
-	    if (MEMORYCYCLE)
-		usableBufs.appendElement(d);
-            else {
-                data.mem = d.mem;  // because d has no valid offset/size info
-                retransmitQueue.addElement(data);
-            }
+	    d.setMemory(back);
+	    usableBufs.appendElement(d);
 	}
     }
 
@@ -688,9 +741,9 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
 		throw new Error();
 	    }
 	    
+	    setSocketState(SYN_RCVD); // first: the answer can arrive before send returns
 	    sendHeaderOnlyPacket(TCPFormat.SYN | TCPFormat.ACK);
 	    if (debug) Debug.out.println("TCPSocket.listen: SYN/ACK-Packet sent");
-	    setSocketState(SYN_RCVD);
 	} else
 	    if (debug) Debug.out.println("TCPSocket.listen: unexpected Packet received");
 	return d.getMemory();	    
@@ -699,15 +752,20 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
     private Memory syn_rcvd(IPData d) {
 	TCPFormat packet = new TCPFormat(d, localIP, remoteIP);
       
-	// Reset
-	if (packet.isRSTFlagSet() && packet.getAcknowledgmentNumber() == seq) {
-	    setSocketState(LISTEN);
+	// Reset. If the peer does not know the connection any more, it has our acknowledgment
+	// number as its sequence number (RFC 793, 3.4). CLOSED ends accept(), which is called again.
+	if (packet.isRSTFlagSet()) {
+	    if (packet.getSequenceNumber() == ack || packet.getAcknowledgmentNumber() == seq)
+		setSocketState(CLOSED);
 	}
 	// korrekter 3. Teil des Handshake
 	else if (packet.isACKFlagSet() && packet.getAcknowledgmentNumber() == seq) {
 	    if (debug) Debug.out.println("TCPSocket.syn_rcvd: ACK-Packet received");
-	    newClientSocket = createClientSocket(bufs4newSocket);
+	    TCPSocket client = createClientSocket(bufs4newSocket);
+	    newClientSocket = client;
 	    setSocketState(ESTABLISHED);
+	    // The first data, if the packet with nothing but the acknowledgment was lost
+	    if (packet.length() > packet.getHeaderLength() || packet.isFINFlagSet()) return client.established(d);
 	} else { 	  // irgendein anderes Paket
 	    if (debug) {
 		Debug.out.println("Syn_rcvd: unexpected Packet received");
@@ -749,11 +807,27 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
 	// normal transition for server
 	if (packet.isFINFlagSet()) {
 	    if (debug) Debug.out.println("****Established, FIN-Paket");
-	    ack++;
+	    if (packet.getSequenceNumber() != ack) {
+		// Something before it is missing: the peer sends both again
+		sendHeaderOnlyPacket(TCPFormat.ACK);
+		return d.getMemory();
+	    }
+	    // The last data often come together with the FIN
+	    Memory free = d.getMemory();
+	    int size = packet.length() - packet.getHeaderLength();
+	    if (size > 0) {
+		if (MEMORYCYCLE) {
+		    IPData other = (IPData)usableBufs.nonblockingUndockFirstElement();
+		    if (other == null) return free; // not acknowledged: comes again
+		    free = other.getMemory();
+		} else
+		    free = tcp.getTCPBuffer1();
+		inputBufs.appendElement(d);
+	    }
+	    ack += size + 1;
 	    sendHeaderOnlyPacket(TCPFormat.ACK | TCPFormat.FIN);
 	    setSocketState(LAST_ACK);
-	    // may a FIN segment contain data???
-	    return d.getMemory();
+	    return free;
 	}
 	if (packet.isRSTFlagSet()) {
 	    if (debug) Debug.out.println("****Established, RST-Paket");
@@ -801,13 +875,13 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
 		return ret;
 		
 	    } else if (packet.getSequenceNumber() < ack) {
-		Debug.out.println("****Established, resent data -> verwerfen");
+		if (debug) Debug.out.println("****Established, resent data -> verwerfen");
 		if (debug) Debug.out.println("                  ist:"+packet.getSequenceNumber());
 		if (debug) Debug.out.println("                 soll:"+ack);
 		sendHeaderOnlyPacket(TCPFormat.ACK);
 		return d.getMemory();
 	    } else /*if (packet.getSequenceNumber() > ack) */ {
-		Debug.out.println("****Established, out-of-order -> verwerfen");
+		if (debug) Debug.out.println("****Established, out-of-order -> verwerfen");
 		if (debug) Debug.out.println("                  ist:"+packet.getSequenceNumber());
 		if (debug) Debug.out.println("                 soll:"+ack);
 		return d.getMemory();
@@ -828,23 +902,38 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
  	return d.getMemory();
     }
 
+    /**
+     * After close() nobody reads any more, but the peer must know that its data have arrived:
+     * otherwise it sends them again and again, and its FIN never fits.
+     * @return is this the packet that was expected next?
+     */
+    private boolean dropData(TCPFormat packet) {
+	int size = packet.length() - packet.getHeaderLength();
+	boolean inOrder = packet.getSequenceNumber() == ack;
+	if (inOrder) ack += size;
+	if ((size > 0 || packet.isFINFlagSet()) && !(inOrder && packet.isFINFlagSet()))
+	    sendHeaderOnlyPacket(TCPFormat.ACK);
+	return inOrder;
+    }
+
     private Memory fin_wait_1(IPData d) {
 	TCPFormat packet = new TCPFormat(d, localIP, remoteIP);
 	
-	if (packet.getAcknowledgmentNumber() != seq) {
-	    if (debug) Debug.out.println("fin_wait_1: rcvd packet with bad ack");
+	if (packet.isRSTFlagSet()) {
+	    setSocketState(CLOSED);
+	    return d.getMemory();
 	}
-	else if (packet.areFlagsSet(TCPFormat.ACK | TCPFormat.FIN)) {
+	boolean finAcked = packet.isACKFlagSet() && packet.getAcknowledgmentNumber() == seq;
+	if (packet.isACKFlagSet())
+	    cleanUpRetransmitQueue(packet.getAcknowledgmentNumber());
+	boolean inOrder = dropData(packet);
+	if (packet.isFINFlagSet() && inOrder) {
 	    ack++;
 	    sendHeaderOnlyPacket(TCPFormat.ACK);
-	    setSocketState(TIME_WAIT);
+	    // both sides close at the same time: our FIN may not be acknowledged yet
+	    setSocketState(finAcked ? TIME_WAIT : CLOSING);
 	}
-	else if (packet.areFlagsSet(TCPFormat.FIN)) {
-	    ack++;
-	    sendHeaderOnlyPacket(TCPFormat.ACK);
-	    setSocketState(CLOSING);
-	}
-	else if (packet.areFlagsSet(TCPFormat.ACK)) {
+	else if (finAcked) {
 	    setSocketState(FIN_WAIT_2);
 	}
 	else 
@@ -856,7 +945,9 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
     private Memory fin_wait_2(IPData d) {
 	TCPFormat packet = new TCPFormat(d, localIP, remoteIP);
 	
-	if (packet.areFlagsSet(TCPFormat.FIN)) {
+	if (packet.isRSTFlagSet()) {
+	    setSocketState(CLOSED);
+	} else if (dropData(packet) && packet.isFINFlagSet()) {
 	    ack++;
 	    sendHeaderOnlyPacket(TCPFormat.ACK);
 	    setSocketState(TIME_WAIT);
@@ -1029,13 +1120,17 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
 // receiver not ready...
 //	while (rWsz.intValue() < size) // Empfnger nicht bereit...
 //	    remoteWindowSize.blockIfEqual(rWsz);
-	while (remoteWindowSize < size)
+	while (remoteWindowSize < size) {
+	    if (getSocketState() != ESTABLISHED) throw new IOException("connection closed");
 	    cpuManager.yield();
+	}
 	//Debug.out.println(remoteWindowSize+"->"+seq);
 
 	if (COPY_AND_RETRANSMIT) 
-	    while (retransmitQueue.size() > MAX_RETRANSMITQ_LENGTH)
+	    while (retransmitQueue.size() > MAX_RETRANSMITQ_LENGTH) {
+		if (getSocketState() != ESTABLISHED) throw new IOException("connection closed");
 		cpuManager.yield();
+	    }
 	
         IPData d = null;
 	if (COPY_AND_RETRANSMIT) {
@@ -1077,6 +1172,7 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
 		    data.setMemory(d.getMemory());  // because offser/size info of d is not valid
 		    tcpData = new TCPData (data);
 		}
+		    tcpData.setOffset(0);  // TCPFormat adds the length of the lower headers itself
 		    if (timerManager == null) {
 		        Debug.out.println("Timerman is null; using 0 retransmit timestamp");
 		        tcpData.setRetransmitTimestamp(RETRANSMIT_INTERVAL);
@@ -1088,11 +1184,22 @@ public class TCPSocket implements jx.net.TCPSocket, Service {
 	}
     }
 
+    /** @return the data of the next packet, or null when the connection has ended */
     @Override
     public byte[] readFromInputBuffer() {
 	if (debug) Debug.out.println("In readFromInputBuffer()");
-	IPData d = (IPData)inputBufs.undockFirstElement();
-	if (d == null) throw new Error("input buffer ist empty");
+	if (timerManager != null) readingSince = timerManager.getTimeInMillis();
+	reading = true;
+	Object o;
+	do {
+	    o = inputBufs.undockFirstElement(); // null after a spurious wakeup
+	} while (o == null);
+	reading = false;
+	if (o == END) {
+	    inputBufs.appendElement(END); // for the next call
+	    return null;
+	}
+	IPData d = (IPData)o;
 
 	TCPFormat packet = new TCPFormat(d);
 	byte[] data = packet.getData();

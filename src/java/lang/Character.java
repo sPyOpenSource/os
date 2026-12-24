@@ -138,7 +138,19 @@ public final class Character extends Object
     }
 
     public static boolean isWhitespace(char ch) {
-        throw new Error("NOT IMPLEMENTED");
+        // Java whitespace: space, line and paragraph separators except the
+        // no-break spaces, plus the ASCII control whitespace characters.
+        if (ch <= '\u0020') {
+            return ch == ' ' || (ch >= '\t' && ch <= '\r') || (ch >= '\u001C' && ch <= '\u001F');
+        }
+        if (ch < '\u1680') return false;
+        if (ch == '\u1680' || ch == '\u205F' || ch == '\u3000') return true;
+        if (ch >= '\u2000' && ch <= '\u200A') return ch != '\u2007';
+        return ch == '\u2028' || ch == '\u2029';
+    }
+
+    public static boolean isWhitespace(int codePoint) {
+        return codePoint >= 0 && codePoint <= 0xFFFF && isWhitespace((char) codePoint);
     }
 
 

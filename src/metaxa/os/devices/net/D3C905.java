@@ -1569,7 +1569,8 @@ public class D3C905 implements FirstLevelIrqHandler, NetworkDevice, MemoryProduc
 	// Debug.out.println("CleanupSendLogic: OUT");
     }
 
-    public Memory transmit1(Memory buf, int offset, int count) {
+    @Override
+    public Memory transmit(Memory buf, int offset, int count) {
 	DpdListEntry dpdhelper;
 	int packetLength;
 	int flags;

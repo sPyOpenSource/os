@@ -21,7 +21,8 @@
 package org.jnode.driver.bus.usb.uhci;
 
 import java.util.ArrayList;
-import jx.devices.Device;
+import jx.zero.IRQ;
+import jx.zero.InitialNaming;
 import jx.zero.MemoryManager;
 
 //import org.jnode.driver.DeviceListener;
@@ -31,6 +32,7 @@ import org.jnode.driver.bus.usb.USBControlPipe;
 import org.jnode.driver.bus.usb.USBDevice;
 import org.jnode.driver.bus.usb.USBEndPoint;
 import org.jnode.driver.bus.usb.USBPipe;
+import org.jnode.driver.bus.usb.USBRequest;
 
 /**
  * List of open pipes.
@@ -51,13 +53,23 @@ public class UHCIPipeManager implements USBConstants {
      * The schedule
      */
     private final Schedule schedule;
+    /**
+     * The controller
+     */
+    private final UHCICore core;
+    /**
+     * Protects the list of pipes and the schedule against the interrupt handler
+     */
+    private final IRQ irq;
 
     /**
      * Initialize this instance
      */
-    public UHCIPipeManager(MemoryManager rm, Schedule schedule) {
+    public UHCIPipeManager(MemoryManager rm, Schedule schedule, UHCICore core) {
+        this.core = core;
         this.rm = rm;
         this.schedule = schedule;
+        this.irq = (IRQ) InitialNaming.getInitialNaming().lookup("IRQ");
     }
 
     /**
@@ -110,7 +122,26 @@ public class UHCIPipeManager implements USBConstants {
     }
 
     /**
-     * Add a pipe to this list.
+     * Wait until a request is completed or the time is over.
+     */
+    final void waitFor(USBRequest request, int timeout) {
+        core.waitFor(request, timeout);
+    }
+
+    final void disableInterrupts() {
+        irq.disableAll();
+    }
+
+    final void enableInterrupts() {
+        irq.enableAll();
+    }
+
+    final void waitForNextFrame() {
+        core.delay(1);
+    }
+
+    /**
+     * Add a pipe to this list. Interrupts must be off.
      *
      * @param pipe
      */
@@ -119,7 +150,7 @@ public class UHCIPipeManager implements USBConstants {
     }
 
     /**
-     * Remove a pipe this list.
+     * Remove a pipe from this list. Interrupts must be off.
      *
      * @param pipe
      */
@@ -140,22 +171,29 @@ public class UHCIPipeManager implements USBConstants {
     }
 
     /**
-     * @see org.jnode.driver.DeviceListener#deviceStarted(org.jnode.driver.Device)
+     * Close all pipes of a device that is gone.
+     *
+     * @param device
      */
-    public void deviceStarted(Device device) {
-        // Do nothing
+    final void closePipes(USBDevice device) {
+        UHCIPipe pipe = findPipe(device);
+        while (pipe != null) {
+            pipe.close();
+            pipe = findPipe(device);
+        }
     }
 
-    /**
-     * @see org.jnode.driver.DeviceListener#deviceStop(org.jnode.driver.Device)
-     */
-    public synchronized void deviceStop(Device device) {
+    private UHCIPipe findPipe(USBDevice device) {
+        UHCIPipe found = null;
+        irq.disableAll();
         final int max = pipes.size();
-        for (int i = 0; i < max; i++) {
+        for (int i = 0; i < max && found == null; i++) {
             final UHCIPipe pipe = (UHCIPipe) pipes.get(i);
             if (pipe.device == device) {
-                pipe.close();
+                found = pipe;
             }
         }
+        irq.enableAll();
+        return found;
     }
 }

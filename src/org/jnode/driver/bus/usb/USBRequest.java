@@ -47,5 +47,5 @@ public interface USBRequest {
      *
      * @param timeout
      */
-    public void waitUntilComplete(long timeout);
+    public void waitUntilComplete(int timeout);
 }

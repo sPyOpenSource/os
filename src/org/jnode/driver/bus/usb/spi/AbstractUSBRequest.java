@@ -21,7 +21,10 @@
 package org.jnode.driver.bus.usb.spi;
 
 import jx.zero.CPUManager;
+import jx.zero.Clock;
 import jx.zero.InitialNaming;
+import jx.zero.Naming;
+import jx.zero.timer.SleepManager;
 import org.jnode.driver.bus.usb.USBRequest;
 
 /**
@@ -86,14 +89,21 @@ public class AbstractUSBRequest implements USBRequest {
      * @param timeout
      */
     @Override
-    public synchronized void waitUntilComplete(long timeout) {
-        while (!isCompleted()) {
-            //try {
-                //wait(timeout);
-                for(int i = 0; i < 1000; i++) ((CPUManager)InitialNaming.getInitialNaming().lookup("CPUManager")).yield();
-            //} catch (InterruptedException ex) {
-                // Ignore
-            //}
+    public synchronized void waitUntilComplete(int timeout) {
+        // Look the portals up once: every lookup copies a new portal proxy
+        // into the heap of the calling domain.
+        final Naming naming = InitialNaming.getInitialNaming();
+        final CPUManager cpuManager = (CPUManager) naming.lookup("CPUManager");
+        final Clock clock = (Clock) naming.lookup("Clock");
+        if (clock == null) {
+            return;
         }
+        final int start = clock.getTimeInMillis();
+        while (!isCompleted() && clock.getTimeInMillis() - start < timeout) {
+            // Do not yield here: yield() -> threadyield() -> switch_to() can crash
+            // if curthr() is NULL in this context. The USB transfer completes in
+            // interrupt context (not a Java thread), so yielding is not required.
+        }
+        //clock.mdelay(timeout);
     }
 }

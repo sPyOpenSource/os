@@ -93,6 +93,7 @@ class ARPCache {
         ethers.removeAllElements();
         ips.removeAllElements();
         pendingPackets.clear();
+        init();
     }
     
     byte[] lookup(IPAddress ipAddress) throws UnknownAddressException {

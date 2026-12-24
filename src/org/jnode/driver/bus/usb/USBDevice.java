@@ -70,6 +70,12 @@ public class USBDevice implements Device, USBConstants {
      */
     private final USBControlPipe defaultControlPipe;
     private final USBBus bus;
+    /** The hub this device is plugged into; for a root port the root hub of the controller */
+    private USBHubAPI parentHub;
+    /** The hub device this device is plugged into; null at a root port */
+    private USBDevice parentDevice;
+    /** The port of the parent hub, from 0 */
+    private int parentPort;
     
     /**
      * Initialize this device. The USB device id is not set yet. The speed is set to the given
@@ -260,7 +266,11 @@ public class USBDevice implements Device, USBConstants {
         }
 
         final StringDescriptor descr = new StringDescriptor(256);
-        readDescriptor(USB_RECIP_DEVICE, USB_DT_STRING, strIndex, langID, -1, descr);
+        try {
+            readDescriptor(USB_RECIP_DEVICE, USB_DT_STRING, strIndex, langID, -1, descr);
+        } catch (USBException ex) {
+            return ""; // a device without a readable name works nevertheless
+        }
 
         // Put it in the cache
         //stringCache.put(cacheKey, cacheValue);
@@ -295,6 +305,7 @@ public class USBDevice implements Device, USBConstants {
                 final USBRequest req = defaultControlPipe.createRequest(
                     SetupPacket.createGetDescriptorPacket(reqType, descrType, index, langID, length), descr);
                 defaultControlPipe.syncSubmit(req, GET_TIMEOUT);
+                return;
             } catch (USBException ex) {
                 lastEx = ex;
             }
@@ -314,14 +325,14 @@ public class USBDevice implements Device, USBConstants {
         if ((this.devId != 0) && (usbAddress != 0)) {
             throw new SecurityException("Cannot overwrite the USB device id.");
         }
-        System.out.println("  setAddress: usbAddress=" + usbAddress + ", devId=" + this.devId);
-        System.out.println("  setAddress: defaultControlPipe=" + defaultControlPipe);
+        // System.out.println("  setAddress: usbAddress=" + usbAddress + ", devId=" + this.devId);
+        // System.out.println("  setAddress: defaultControlPipe=" + defaultControlPipe);
         final USBRequest req =
             defaultControlPipe.createRequest(SetupPacket.createDeviceSetAddressPacket(usbAddress), null);
-        System.out.println("  setAddress: req=" + req);
-        System.out.println("  setAddress: calling syncSubmit");
+        // System.out.println("  setAddress: req=" + req);
+        // System.out.println("  setAddress: calling syncSubmit");
         defaultControlPipe.syncSubmit(req, SET_TIMEOUT);
-        System.out.println("  setAddress: syncSubmit done");
+        // System.out.println("  setAddress: syncSubmit done");
         this.devId = usbAddress;
     }
 
@@ -387,12 +398,54 @@ public class USBDevice implements Device, USBConstants {
     }
 
     /**
+     * Is this device still plugged in? False also if it has been plugged in again, because then it
+     * must be enumerated again.
+     */
+    public final boolean isConnected() {
+        final USBHubAPI hub = (parentHub != null) ? parentHub : bus.getHcApi().getRootHUB();
+        try {
+            for (int port = 0; port < hub.getNumPorts(); port++) {
+                if (hub.getDevice(port) == this) {
+                    return hub.isPortConnected(port) && !hub.isPortConnectionStatusChanged(port);
+                }
+            }
+        } catch (USBException ex) {
+            // The hub itself is gone
+        }
+        return false;
+    }
+
+    /**
      * Gets the default control pipe.
      *
      * @return Returns the defaultControlPipe.
      */
     public final USBControlPipe getDefaultControlPipe() {
         return this.defaultControlPipe;
+    }
+
+    /**
+     * Where the device is plugged in. Before the pipes are opened: an EHCI controller needs the
+     * nearest high-speed hub for the split transactions of a full- or low-speed device.
+     *
+     * @param hub the hub, the root hub for a root port
+     * @param hubDevice the hub device, null for a root port
+     * @param port the port of the hub, from 0
+     */
+    public final void setParent(USBHubAPI hub, USBDevice hubDevice, int port) {
+        this.parentHub = hub;
+        this.parentDevice = hubDevice;
+        this.parentPort = port;
+    }
+
+    /** @return the hub device this device is plugged into, null at a root port */
+    public final USBDevice getParentDevice() {
+        return parentDevice;
+    }
+
+    /** @return the port of the parent hub, from 0 */
+    public final int getParentPort() {
+        return parentPort;
     }
 
     @Override

@@ -7,6 +7,9 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import jx.zero.Service;
 import jx.zero.InitialNaming;
+import jx.zero.timer.SleepManager;
+import org.jnode.driver.bus.usb.USBHubMonitor;
+import org.jnode.driver.bus.usb.uhci.UHCIDriver;
 
 /*
  * This class is *not* a PCIDevice, because it implements only the
@@ -67,7 +70,7 @@ public class PCIGod implements PCIAccess, PCIHB, PCI, Service {
       if ((old & CONFIG_ENABLE_MASK) != 0) 
 	return false;
       
-      System.out.println("Success reading PCI configuration port");
+      ; // System.out.println("Success reading PCI configuration port");
       
       ports.outl_p(CONFIG_ADDRESS, ECD_MASK);
       ports.outb_p(CONFIG_ADDRESS + 3, (byte)0);
@@ -75,7 +78,7 @@ public class PCIGod implements PCIAccess, PCIHB, PCI, Service {
       ports.outl_p(CONFIG_ADDRESS, old);
       
       if (mode1res != 0) {
-	 System.out.println("now checking pci bus");
+	 ; // System.out.println("now checking pci bus");
 	 if (lookForDevices()) return true;
 	 System.out.println("found no devices on this pci bus");
       }
@@ -85,7 +88,7 @@ public class PCIGod implements PCIAccess, PCIHB, PCI, Service {
       ports.outl_p(CONFIG_ADDRESS, old);
       
       if ((mode1res & CONF1_ENABLE_MSK1) == CONF1_ENABLE_RES1) {
-	 System.out.println("now checking pci bus #2");
+	 ; // System.out.println("now checking pci bus #2");
 	 if (lookForDevices()) return true;
       }
       
@@ -133,6 +136,10 @@ public class PCIGod implements PCIAccess, PCIHB, PCI, Service {
 	       if ((classCode & ~CLASSCODE_PIF_MASK) == CLASSCODE_PCI_BRIDGE ){
 		  System.out.println("PCI bridge found: bus=" + bus + ", device=" + device + ", function=" + function);
 		  ++num_bus;
+		  // the BIOS may leave gaps between the bus numbers: go at least up to the one behind this bridge
+		  int secondary = (pcidev.readConfig(REG_BUS_NUMBERS) >> 8) & 0xff;
+		  if (secondary >= num_bus) num_bus = secondary + 1;
+		  if (num_bus > 127) num_bus = 127; // bus is a byte
 	       }
 	       devices.addElement(pcidev);
 	    }
@@ -145,10 +152,6 @@ public class PCIGod implements PCIAccess, PCIHB, PCI, Service {
       System.out.println("Devices:");
       for(int i = 0; i < devices.size(); ++i){
 	PCIDevice dev = (PCIDevice)devices.elementAt(i);
-        if(PCICodes.lookupClass(dev.getClassCode()).startsWith("USB")){
-                System.out.println("USB found");
-                //new UHCICore(dev);
-        }
 	int irq = dev.getInterruptLine();
 	System.out.println(dev.getAddress().toString() + ": " +
 			   " (INT " + irq + ")" +
@@ -292,6 +295,7 @@ interface PCIHB {
    int MAX_PCI_BUSSES		= 256;
    
    int CLASSCODE_PCI_BRIDGE	= 0x060400;
+   int REG_BUS_NUMBERS		= 0x18 >> 2; // of a bridge: primary, secondary, highest bus behind it
    
    int INVALID_ID		= 0xffffffff;
 }

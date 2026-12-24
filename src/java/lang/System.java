@@ -38,6 +38,7 @@ public class System {
      * @param dst
      * @param dstOffset
      * @param count
+     * @throws ArrayIndexOutOfBoundsException if a range is outside its array; nothing is copied then
     */
 
     public static void arraycopy(Object src, int srcOffset, Object dst, int dstOffset, int count) {	
@@ -61,10 +62,12 @@ public class System {
 		}
 	    }
 	} else {
+	    if (copy64(src, srcOffset, dst, dstOffset, count)) return;
 	    if( src == dst && dstOffset > srcOffset ){
 		if (src instanceof byte[] && dst instanceof byte[]) {
 		    byte []s = (byte[])src;
 		    byte []d = (byte[])dst;
+		    checkCopyRange(srcOffset, s.length, dstOffset, d.length, count);
 		    srcOffset += count;
 		    dstOffset += count;
 		    for(int i = 0; i < count; ++i)		    
@@ -72,6 +75,7 @@ public class System {
 		} else if (src instanceof char[] && dst instanceof char[]) {
 		    char []s = (char[])src;
 		    char []d = (char[])dst;
+		    checkCopyRange(srcOffset, s.length, dstOffset, d.length, count);
 		    srcOffset += count;
 		    dstOffset += count;
 		    for(int i = 0; i < count; ++i)	    
@@ -79,6 +83,7 @@ public class System {
 		} else if (src instanceof int[] && dst instanceof int[]) {
 		    int []s = (int[])src;
 		    int []d = (int[])dst;
+		    checkCopyRange(srcOffset, s.length, dstOffset, d.length, count);
 		    srcOffset += count;
 		    dstOffset += count;
 		    for(int i = 0; i < count; ++i)		    
@@ -86,6 +91,7 @@ public class System {
 		} else {
 		    Object []s = (Object[])src;
 		    Object []d = (Object[])dst;
+		    checkCopyRange(srcOffset, s.length, dstOffset, d.length, count);
 		    srcOffset += count;
 		    dstOffset += count;
 		    for(int i = 0; i < count; ++i) d[--dstOffset] = s[--srcOffset];
@@ -94,22 +100,19 @@ public class System {
 		if (src instanceof byte[] && dst instanceof byte[]) {
 		    byte []s = (byte[])src;
 		    byte []d = (byte[])dst;
-		    if (dstOffset+count >  d.length) throw new Error();
-		    if (srcOffset+count >  s.length) throw new Error();
+		    checkCopyRange(srcOffset, s.length, dstOffset, d.length, count);
 		    for(int i = 0; i < count; i++)		    
 			d[dstOffset+i] = s[srcOffset+i];
 		} else if (src instanceof char[] && dst instanceof char[]) {
 		    char []s = (char[])src;
 		    char []d = (char[])dst;
-		    if (dstOffset + count >  d.length) throw new Error();
-		    if (srcOffset + count >  s.length) throw new Error();
+		    checkCopyRange(srcOffset, s.length, dstOffset, d.length, count);
 		    for(int i = 0; i < count; i++)		    
 			d[dstOffset + i] = s[srcOffset + i];
 		} else if (src instanceof int[] && dst instanceof int[]) {
 		    int []s = (int[])src;
 		    int []d = (int[])dst;
-		    if (dstOffset + count >  d.length) throw new Error();
-		    if (srcOffset + count >  s.length) throw new Error();
+		    checkCopyRange(srcOffset, s.length, dstOffset, d.length, count);
 		    for(int i = 0; i < count; i++)		    
 			d[dstOffset+i] = s[srcOffset+i];
 		} else {
@@ -120,13 +123,46 @@ public class System {
 		    }*/
 		    Object []s = (Object[])src;
 		    Object []d = (Object[])dst;
-		    if (dstOffset + count >  d.length) throw new Error();
-		    if (srcOffset + count >  s.length) throw new Error();
+		    checkCopyRange(srcOffset, s.length, dstOffset, d.length, count);
 		    for(int i = 0; i < count; i++)		    
 			d[dstOffset + i] = (Object)s[srcOffset + i];
 		}
 	    }
 	}
+    }
+
+    /**
+     * Copies long[] and double[], which are no Object[]; backwards when the
+     * target overlaps the end of the source.
+     * @return false if the arrays are of another type
+     */
+    private static boolean copy64(Object src, int srcOffset, Object dst, int dstOffset, int count) {
+	boolean backwards = src == dst && dstOffset > srcOffset;
+	if (src instanceof long[] && dst instanceof long[]) {
+	    long []s = (long[])src;
+	    long []d = (long[])dst;
+	    checkCopyRange(srcOffset, s.length, dstOffset, d.length, count);
+	    if (backwards) for (int i = count - 1; i >= 0; i--) d[dstOffset + i] = s[srcOffset + i];
+	    else for (int i = 0; i < count; i++) d[dstOffset + i] = s[srcOffset + i];
+	    return true;
+	}
+	if (src instanceof double[] && dst instanceof double[]) {
+	    double []s = (double[])src;
+	    double []d = (double[])dst;
+	    checkCopyRange(srcOffset, s.length, dstOffset, d.length, count);
+	    if (backwards) for (int i = count - 1; i >= 0; i--) d[dstOffset + i] = s[srcOffset + i];
+	    else for (int i = 0; i < count; i++) d[dstOffset + i] = s[srcOffset + i];
+	    return true;
+	}
+	return false;
+    }
+
+    /** Check before the first element is written. No sum of offset and count: it could overflow. */
+    private static void checkCopyRange(int srcOffset, int srcLength, int dstOffset, int dstLength, int count) {
+	if (srcOffset < 0 || dstOffset < 0 || count < 0
+	    || srcOffset > srcLength - count || dstOffset > dstLength - count)
+	    throw new ArrayIndexOutOfBoundsException("arraycopy: source " + srcOffset + " of " + srcLength
+		+ ", destination " + dstOffset + " of " + dstLength + ", count " + count);
     }
 
     /*

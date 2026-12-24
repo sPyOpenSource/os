@@ -33,9 +33,9 @@ import org.jnode.driver.bus.usb.spi.AbstractUSBDataRequest;
 public class UHCIDataRequest extends AbstractUSBDataRequest implements UHCIRequest, USBConstants {
 
     /**
-     * The first TD of this request
+     * The TD's for the complete data packet. A shorter transfer uses only the first ones.
      */
-    private TransferDescriptor firstTD;
+    private TransferDescriptor[] tds;
 
     /**
      * Initialize this instance.
@@ -49,39 +49,49 @@ public class UHCIDataRequest extends AbstractUSBDataRequest implements UHCIReque
     @Override
     public void createTDs(UHCIPipe pipe) {
         final USBPacket dataPacket = getDataPacket();
-        if (dataPacket == null) {
-            return;
-        }
-        int offset = 0;
-        int length = dataPacket.getSize();
         final USBEndPoint ep = pipe.getEndPoint();
-        if (ep == null) {
+        if (dataPacket == null || dataPacket.getSize() == 0 || ep == null) {
             return;
         }
         final int dataPid = (ep.getDescriptor().isDirIn() ? USB_PID_IN : USB_PID_OUT);
         final int maxPacketSize = pipe.getMaxPacketSize();
-        TransferDescriptor firstTD = null;
-        while (length > 0) {
+        final int size = dataPacket.getSize();
+        final TransferDescriptor[] tds = new TransferDescriptor[(size + maxPacketSize - 1) / maxPacketSize];
+        for (int i = 0; i < tds.length; i++) {
+            final int offset = i * maxPacketSize;
+            tds[i] = pipe.createTD(dataPid, true, dataPacket.getData(), dataPacket.getOffset() + offset,
+                Math.min(size - offset, maxPacketSize), false);
+        }
+        this.tds = tds;
+        resetTDs(pipe);
+    }
+
+    /**
+     * Set length, data toggle and links of the TD's for the next transfer. Allocates nothing.
+     */
+    @Override
+    public void resetTDs(UHCIPipe pipe) {
+        final USBEndPoint ep = pipe.getEndPoint();
+        final int maxPacketSize = pipe.getMaxPacketSize();
+        int length = getTransferLength();
+        for (int i = 0; length > 0; i++) {
             final int curlen = Math.min(length, maxPacketSize);
-            final TransferDescriptor dataTD;
-            final boolean ioc = (curlen == length);
-            dataTD = pipe.createTD(dataPid, ep.getDataToggle(), dataPacket.getData(), offset, curlen, ioc);
-            if (firstTD == null) {
-                firstTD = dataTD;
+            final boolean last = (curlen == length);
+            tds[i].reuse(ep.getDataToggle(), curlen, last);
+            if (last) {
+                tds[i].removeLink();
             } else {
-                firstTD.append(dataTD, false);
+                tds[i].setLink(tds[i + 1], false);
             }
             ep.toggle();
             length -= curlen;
-            offset += curlen;
         }
-        this.firstTD = firstTD;
     }
 
     /**
      * @see org.jnode.driver.bus.usb.uhci.UHCIRequest#getFirstTD()
      */
     public final TransferDescriptor getFirstTD() {
-        return firstTD;
+        return (tds != null) ? tds[0] : null;
     }
 }

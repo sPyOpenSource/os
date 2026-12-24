@@ -49,9 +49,34 @@ public interface USBHostControllerAPI {
     public USBPipe createPipe(USBEndPoint endPoint);
 
     /**
+     * Close all pipes of a device that is gone. Threads that wait for a request get an error.
+     *
+     * @param device
+     */
+    public void closePipes(USBDevice device);
+
+    /**
      * Gets the API to control the root HUB.
      * @return 
      */
     public USBHubAPI getRootHUB();
+
+    /**
+     * Has this controller stopped to deliver interrupts? Then whoever waits for a request without
+     * {@link USBPipe#syncSubmit} must call {@link #poll()} again and again.
+     */
+    public boolean needsPolling();
+
+    /**
+     * Do the work of the interrupt handler, if there is any. Must not be called by an interrupt handler.
+     */
+    public void poll();
+
+    /**
+     * Wait, without giving up the CPU.
+     *
+     * @param ms the time in milliseconds
+     */
+    public void delay(int ms);
 
 }

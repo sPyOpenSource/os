@@ -49,7 +49,7 @@ public class UHCIControlRequest extends AbstractUSBControlRequest implements UHC
     @Override
     public void createTDs(UHCIPipe pipe)
         throws USBException {
-        System.out.println("  createTDs: pipe=" + pipe + ", setupPacket=" + getSetupPacket() + ", dataPacket=" + getDataPacket());
+        //System.out.println("  createTDs: pipe=" + pipe + ", setupPacket=" + getSetupPacket() + ", dataPacket=" + getDataPacket());
         final SetupPacket setupPacket = getSetupPacket();
 
         // The setup TD
@@ -89,6 +89,13 @@ public class UHCIControlRequest extends AbstractUSBControlRequest implements UHC
         setupTD.append(statusTD, false);
     }
 
+
+    @Override
+    public void resetTDs(UHCIPipe pipe) {
+        for (TransferDescriptor td = setupTD; td != null; td = td.getNextTD()) {
+            td.resetStatus();
+        }
+    }
 
     /**
      * Gets the first TD of this request.

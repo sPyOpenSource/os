@@ -191,7 +191,7 @@ public class IP implements MemoryConsumer, IPProducer, EtherConsumer {
 	if (name.equals("UDP")) {
 	    if (myUDPConsumer != null) throw new Error("UDP consumer already registered");
 	    myUDPConsumer = consumer;
-	    Debug.out.println("IP: Registered UDP consumer");
+	    ; // Debug.out.println("IP: Registered UDP consumer");
 	    return true;
 	}
 	if (name.equals("TCP")) {
@@ -309,7 +309,7 @@ public class IP implements MemoryConsumer, IPProducer, EtherConsumer {
 	}
 
 	int id = ip.getProtocol();
-	Debug.out.println("IP RX: proto=" + id + " src=" + ip.getSourceIPAddress() + " dst=" + ip.getDestIPAddress());
+	//Debug.out.println("IP RX: proto=" + id + " src=" + ip.getSourceIPAddress() + " dst=" + ip.getDestIPAddress());
 	int flags = ip.getFlags();
 	int foffs = ip.getFragmentOffset() * 8;
 	int fid = ip.getIdentification();
@@ -380,7 +380,7 @@ public class IP implements MemoryConsumer, IPProducer, EtherConsumer {
                     IPFormat ipf = new IPFormat(data.mem, data.offset);
                     Debug.out.println("ipf:"+(ipf.getTotalLength()-ipf.getHeaderLength()) +" sz:"+	ip.size);
                     */
-                    Debug.out.println("offset: " + data.getOffset());
+                    //Debug.out.println("offset: " + data.getOffset());
                     IPFormat ipf = new IPFormat(data.getMemory(), data.getOffset());
                     ip.setSize(ipf.getTotalLength() - ipf.getHeaderLength());
                     return myTCPConsumer.processIP(ip);
@@ -424,7 +424,7 @@ public class IP implements MemoryConsumer, IPProducer, EtherConsumer {
 		    Memory buf = userbuf;
 		    offset -= IPFormat.requiresSpace();
 		    IPFormat ip = new IPFormat(buf, offset);
-                    Debug.out.println(offset);
+                    //Debug.out.println(offset);
 		    ip.insertHeaderLength();
 		    ip.insertTypeOfService(0);
 		    ip.insertTotalLength(size + IPFormat.requiresSpace());
@@ -460,7 +460,7 @@ public class IP implements MemoryConsumer, IPProducer, EtherConsumer {
 	return new PacketsConsumer() {
                 @Override
 		public Memory processMemory(Memory userbuf) {
-		    Debug.out.println("SEND2 IP to " + dst);
+		    //Debug.out.println("SEND2 IP to " + dst);
 		    if (debugPacketNotice) Debug.out.println("IP.transmit: " + userbuf.size());
 		    cpuManager.recordEvent(event_snd);
 		    Memory buf = userbuf;//userbuf.joinPrevious();
@@ -468,7 +468,7 @@ public class IP implements MemoryConsumer, IPProducer, EtherConsumer {
 		    ip.insertHeaderLength();
 		    ip.insertTypeOfService(0);
 		    ip.insertTotalLength(buf.size() - 14);
-                    Debug.out.println(buf.size());
+                    //Debug.out.println(buf.size());
 		    ip.insertIdentification(ipid++); 
 		    ip.insertFragmentOffset(0);
 		    ip.insertTimeToLive(64);
@@ -478,8 +478,10 @@ public class IP implements MemoryConsumer, IPProducer, EtherConsumer {
 		    if (insertChecksum) ip.insertChecksum();
 		    //if (insertChecksum) ip.insertChecksum(cpuManager.ipchecksum(buf, 0, 20));
 
-		    Debug.out.println("IP send");
-		    ip.dump();
+		    if (dumpAll) {
+			Debug.out.println("IP send");
+			ip.dump();
+		    }
 		    Memory ret = lowerConsumer.processMemory(buf);		    
 		    //int space = ip.length();
 		    //return ret.getSubRange(space, ret.size() - space);

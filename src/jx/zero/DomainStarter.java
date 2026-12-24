@@ -151,7 +151,7 @@ public class DomainStarter {
     setupDomain();
     DomainManager dm = (DomainManager)naming.lookup("DomainManager");
     
-    Debug.out.println("create Domain " + libName + " via DomainStarter");
+    ; // Debug.out.println("create Domain " + libName + " via DomainStarter");
     if ((i = libName.indexOf(".zip")) > 0) {
       name = libName.substring(0, i);
       lib  = name + ".jll";
@@ -184,13 +184,13 @@ public class DomainStarter {
 	    throw new Error("zip " + zip + " not found (can't create domain)");
 	}
     } else {
-	Debug.out.println("use library " + lib);
+	; // Debug.out.println("use library " + lib);
     }
 
-    if (schedName != null) {
-	 schedulers =  new String[]{schedName};
-	 libs = new String[] {"scheduler.jll"};
-    }
+    //if (schedName != null) {
+	 schedulers =  new String[]{"jx/scheduler/HLRRobin"};
+	 libs = new String[] {"zero.jll"};
+    //}
 
     Domain domain = dm.createDomain(title,   /* title */
 				    null,    /* CPU-Objects */

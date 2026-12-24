@@ -549,7 +549,13 @@ public class BufferedReader extends Reader
 
     @Override
     public void close() throws IOException {
-        throw new UnsupportedOperationException("Not supported yet."); //To change body of generated methods, choose Tools | Templates.
+      synchronized (lock)
+        {
+          if (in != null)
+            in.close();
+          in = null;
+          buffer = null;
+        }
     }
 
     @Override

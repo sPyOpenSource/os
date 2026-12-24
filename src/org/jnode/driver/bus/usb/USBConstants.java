@@ -166,8 +166,8 @@ public interface USBConstants {
     /*
       * Timeouts and retries
       */
-    public static final long GET_TIMEOUT = 5000;
-    public static final long SET_TIMEOUT = 5000;
+    public static final int GET_TIMEOUT = 5000;
+    public static final int SET_TIMEOUT = 5000;
 
     public static final int GET_DESCRIPTOR_ATTEMPTS = 3;
     public static final int GET_STATUS_ATTEMPTS = 1;
