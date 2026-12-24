@@ -201,6 +201,7 @@ public class UHCIPipe implements USBPipe, USBConstants {
      */
     @Override
     public synchronized void asyncSubmit(USBRequest request) throws USBException {
+        System.out.println("  asyncSubmit: request=" + request + ", open=" + open);
         if (!open) {
             throw new USBException("Not open");
         }
@@ -303,6 +304,7 @@ public class UHCIPipe implements USBPipe, USBConstants {
      */
     private final void activateRequest(UHCIRequest req)
         throws USBException {
+        System.out.println("  activateRequest: req=" + req);
         TransferDescriptor td = req.getFirstTD();
         if (td == null) {
             // It is a new request, create the TD's
@@ -410,6 +412,7 @@ public class UHCIPipe implements USBPipe, USBConstants {
      */
     protected TransferDescriptor createTD(int packetId, boolean data0, Memory dataBuffer, int dataBufferOffset,
                                           int bufLength, boolean ioc) {
+        System.out.println("  createTD: pid=" + packetId + ", data0=" + data0 + ", dataBuffer=" + dataBuffer + ", offset=" + dataBufferOffset + ", len=" + bufLength + ", ioc=" + ioc);
         final int devAddr = device.getUSBDeviceId();
         final boolean iso = isIsochronousPipe();
         final boolean ls = device.isLowSpeed();

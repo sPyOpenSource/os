@@ -145,10 +145,10 @@ public class PCIGod implements PCIAccess, PCIHB, PCI, Service {
       System.out.println("Devices:");
       for(int i = 0; i < devices.size(); ++i){
 	PCIDevice dev = (PCIDevice)devices.elementAt(i);
-        /*if(PCICodes.lookupClass(dev.getClassCode()).startsWith("USB")){
+        if(PCICodes.lookupClass(dev.getClassCode()).startsWith("USB")){
                 System.out.println("USB found");
-                new UHCICore(dev);
-        }*/
+                //new UHCICore(dev);
+        }
 	int irq = dev.getInterruptLine();
 	System.out.println(dev.getAddress().toString() + ": " +
 			   " (INT " + irq + ")" +
