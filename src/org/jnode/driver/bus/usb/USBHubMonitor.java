@@ -212,13 +212,25 @@ public class USBHubMonitor implements USBConstants {
 
     private void pollPort(int port) throws USBException {
         final boolean changed = hub.isPortConnectionStatusChanged(port);
-        if (!changed && (hub.isPortConnected(port) || hub.getDevice(port) == null)) {
+        final boolean connected = hub.isPortConnected(port);
+        final USBDevice dev = hub.getDevice(port);
+        if (!changed && (connected || dev == null)) {
             return;
         }
         // First, so that a change from now on is seen the next time
         hub.clearPortConnectionStatusChanged(port);
+        if (connected && dev != null) {
+            // Spurious connection-status change; keep the working device.
+            return;
+        }
         // A device that is connected again has been reset, so it is like a new one
-        detach(port);
+        if (dev != null) {
+            detach(port);
+        }
+        if (!connected) {
+            hub.setPortEnabled(port, false);
+            return;
+        }
         for (int i = 0; i < ATTACH_ATTEMPTS && hub.isPortConnected(port); i++) {
             try {
                 attach(port);
