@@ -145,7 +145,7 @@ InputStreamReader(InputStream in, String encoding_name) throws
   * by this object.  If the stream has been closed, this method is allowed
   * to return <code>null</code>.
   *
-  * @param The current encoding name
+  * @return The current encoding name
   */
 public String
 getEncoding()

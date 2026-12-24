@@ -543,13 +543,13 @@ public class BufferedReader extends Reader
 
     private void checkStatus() throws IOException
     {
-    if (in == null)
-      throw new IOException("Stream closed");
+        if (in == null)
+            throw new IOException("Stream closed");
     }  
 
     @Override
     public void close() throws IOException {
-      synchronized (lock)
+        synchronized (lock)
         {
           if (in != null)
             in.close();
@@ -563,7 +563,7 @@ public class BufferedReader extends Reader
         try {
             MemoryManager memoryManager = (MemoryManager)InitialNaming.getInitialNaming().lookup("MemoryManager");
             Memory mBuffer = memoryManager.alloc(4096);
-            FS fs = (FS) LookupHelper.waitUntilPortalAvailable(null, "FS");
+            FS fs = (FS) LookupHelper.waitUntilPortalAvailable(null, "USBFS");
 	
 	    Node fsobj = fs.lookup("/index.html");
 
@@ -583,6 +583,6 @@ public class BufferedReader extends Reader
                 ) {
 	    Debug.out.println(ex.getMessage());
 	    return 0;
-      }
+        }
     }
 }
