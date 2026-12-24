@@ -488,7 +488,6 @@ public class UHCIPipe implements USBPipe, USBConstants {
      */
     protected TransferDescriptor createTD(int packetId, boolean data0, Memory dataBuffer, int dataBufferOffset,
                                           int bufLength, boolean ioc) {
-        //System.out.println("  createTD: pid=" + packetId + ", data0=" + data0 + ", dataBuffer=" + dataBuffer + ", offset=" + dataBufferOffset + ", len=" + bufLength + ", ioc=" + ioc);
         final int devAddr = device.getUSBDeviceId();
         final boolean iso = isIsochronousPipe();
         final boolean ls = device.isLowSpeed();
@@ -516,3 +515,4 @@ public class UHCIPipe implements USBPipe, USBConstants {
     }
 
 }
+        //System.out.println("  createTD: pid=" + packetId + ", data0=" + data0 + ", dataBuffer=" + dataBuffer + ", offset=" + dataBufferOffset + ", len=" + bufLength + ", ioc=" + ioc);

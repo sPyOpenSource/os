@@ -42,7 +42,45 @@ public final class Class<T>
 	return (isInterface() ? "interface " : "class ") + getName();
     }
 
-    public Class getComponentType() { throw new Error(); }
+    public Class getComponentType() {
+        String name = vmclass.getName();
+        // java.lang.Class.getComponentType returns null for classes that are
+        // not array types.  This implementation never throws.
+        if (name == null || name.length() == 0 || name.charAt(0) != '[')
+            return null;
+
+        // The component type descriptor follows the leading '['.
+        //   [Ljava/lang/String;  ->  java.lang.String
+        //   [[I                  ->  [I       (array of arrays)
+        //   [I                   ->  int      (primitive)
+        String desc = name.substring(1);
+        String componentName;
+        char first = desc.charAt(0);
+        if (first == 'L') {
+            int end = desc.indexOf(';');
+            String internal = (end > 0) ? desc.substring(1, end) : desc.substring(1);
+            componentName = internal.replace('/', '.');
+        } else if (first == '[') {
+            componentName = desc;
+        } else {
+            switch (first) {
+                case 'Z': componentName = "boolean"; break;
+                case 'B': componentName = "byte"; break;
+                case 'C': componentName = "char"; break;
+                case 'S': componentName = "short"; break;
+                case 'I': componentName = "int"; break;
+                case 'J': componentName = "long"; break;
+                case 'F': componentName = "float"; break;
+                case 'D': componentName = "double"; break;
+                default: return null;
+            }
+        }
+        try {
+            return forName(componentName);
+        } catch (ClassNotFoundException e) {
+            return null;
+        }
+    }
     
     public String getName() { 
         return vmclass.getName();
